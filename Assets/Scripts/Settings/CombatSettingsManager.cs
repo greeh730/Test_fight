@@ -90,6 +90,7 @@ namespace Combat.Settings
         {
             // Уведомляем слушателей о начальных настройках
             ApplyHitboxSetting();
+            ApplyPlayerSettings();
             ApplyFencingSettings();
             ApplyFocusBarSettings();
             OnSettingsChanged?.Invoke(settings);
@@ -101,6 +102,7 @@ namespace Combat.Settings
             settings = newSettings;
             SaveSettings();
             ApplyHitboxSetting();
+            ApplyPlayerSettings();
             ApplyFencingSettings();
             ApplyFocusBarSettings();
             OnSettingsChanged?.Invoke(settings);
@@ -111,6 +113,7 @@ namespace Combat.Settings
             settings = WheelSettingsData.CreateDefault();
             SaveSettings();
             ApplyHitboxSetting();
+            ApplyPlayerSettings();
             ApplyFencingSettings();
             ApplyFocusBarSettings();
             OnSettingsChanged?.Invoke(settings);
@@ -133,6 +136,17 @@ namespace Combat.Settings
         public void ApplyHitboxSetting()
         {
             // Устаревший визуализатор хитбоксов удален
+        }
+
+        public void ApplyPlayerSettings()
+        {
+            var playerHealth = FindAnyObjectByType<Player.PlayerHealth2D>();
+            if (playerHealth != null && settings != null)
+            {
+                bool tutorialImmortal = Tutorial.PlayerCapabilityController.Instance != null &&
+                                        Tutorial.PlayerCapabilityController.Instance.IsImmortal;
+                playerHealth.CanDie = !(settings.immortalOneHp || tutorialImmortal);
+            }
         }
 
         public void ApplyFencingSettings()

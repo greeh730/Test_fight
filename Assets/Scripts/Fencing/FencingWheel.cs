@@ -193,6 +193,7 @@ namespace Fencing
         [Tooltip("Заблокирован ли ввод магии (штраф при ошибке ввода заклинания)")]
         [SerializeField] private bool isMagicLocked = false;
         private AttackDirection lastMagicDirection = AttackDirection.None;
+        private FencingPlayer _fencingPlayer;
 
         public bool IsMagicLocked
         {
@@ -428,6 +429,15 @@ namespace Fencing
 
         private void Start()
         {
+            if (_fencingPlayer == null)
+            {
+#if UNITY_6000_0_OR_NEWER
+                _fencingPlayer = GetComponentInParent<FencingPlayer>() ?? FindAnyObjectByType<FencingPlayer>();
+#else
+                _fencingPlayer = GetComponentInParent<FencingPlayer>() ?? FindObjectOfType<FencingPlayer>();
+#endif
+            }
+
             if (useInspectorSettings)
             {
                 SyncInspectorSettings();
@@ -528,6 +538,7 @@ namespace Fencing
                     {
                         if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return;
                         if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanSwordAttack) return;
+                        if (_fencingPlayer != null && _fencingPlayer.IsAttacking) return;
 
                         if (!hasAttacked)
                         {

@@ -110,6 +110,11 @@ namespace Combat.Editor
             camObj.transform.position = new Vector3(playerSpawnPos.x, playerSpawnPos.y, -10f);
 
             var camFollow = camObj.GetComponent<CameraFollow2D>();
+            camFollow.EnableZoom = true;
+            camFollow.MinOrthoSize = 3.0f;
+            camFollow.MaxOrthoSize = 14.0f;
+            camFollow.ZoomStep = 0.8f;
+            camFollow.ZoomSmoothTime = 0.12f;
             var camFollowSer = new SerializedObject(camFollow);
             camFollowSer.FindProperty("target").objectReferenceValue = playerObj.transform;
             camFollowSer.ApplyModifiedProperties();

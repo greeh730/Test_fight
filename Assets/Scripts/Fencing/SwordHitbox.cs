@@ -41,7 +41,16 @@ namespace Fencing
         [SerializeField] private Vector2 boxSize = new Vector2(1.50f, 0.38f);
 
         [Header("Визуал атаки")]
-        [Tooltip("Длительность видимости прямоугольника атаки")]
+        [Tooltip("Pixel-art визуальный эффект взмаха меча")]
+        [SerializeField] private SwordSlashVFX slashVfx;
+
+        [Tooltip("Отображать процедурный прямоугольник хитбокса (для отладки)")]
+        [SerializeField] private bool showDebugMesh = false;
+
+        [Tooltip("Задержка перед ударом и эффектом в секундах (0 = мгновенно при вызове)")]
+        [SerializeField] private float slashDelay = 0.0f;
+
+        [Tooltip("Длительность видимости отладочного прямоугольника атаки")]
         [SerializeField] private float duration = 0.18f;
 
         [Tooltip("Цвет вспышки прямоугольника")]
@@ -151,6 +160,18 @@ namespace Fencing
                     meshRenderer.sortingOrder = 8;
                 }
             }
+
+            if (slashVfx == null)
+            {
+                slashVfx = GetComponentInChildren<SwordSlashVFX>();
+                if (slashVfx == null)
+                {
+                    GameObject vfxObj = new GameObject("SwordSlashVFX");
+                    vfxObj.transform.SetParent(transform, false);
+                    slashVfx = vfxObj.AddComponent<SwordSlashVFX>();
+                }
+            }
+            slashVfx.EnsureInitialized();
         }
 
         /// <summary>
@@ -213,24 +234,68 @@ namespace Fencing
 
         /// <summary>
         /// Выполняет атаку в заданном направлении:
-        /// отображает прямоугольник удара и проверяет попадание по мишеням.
+        /// запускает pixel-art дугу взмаха меча и проверяет попадание по мишеням.
         /// </summary>
         public void PerformSlash(AttackDirection direction, float? customAngle = null)
         {
             if (direction == AttackDirection.None) return;
 
+            if (slashDelay > 0.001f)
+            {
+                StartCoroutine(DelayedSlashRoutine(direction, customAngle, slashDelay));
+            }
+            else
+            {
+                ExecuteSlashImmediate(direction, customAngle);
+            }
+        }
+
+        private IEnumerator DelayedSlashRoutine(AttackDirection direction, float? customAngle, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            ExecuteSlashImmediate(direction, customAngle);
+        }
+
+        private void ExecuteSlashImmediate(AttackDirection direction, float? customAngle = null)
+        {
+            if (direction == AttackDirection.None) return;
+
+            EnsureInitialized();
+
             Vector2 localCenter = GetAttackZoneOffset(direction);
             Vector2 worldCenter = (Vector2)transform.position + localCenter;
 
-            // 1. Построение процедурного прямоугольного меша
-            BuildBoxMesh(localCenter, boxSize);
+            // Определяем ориентацию (Right или Left)
+            bool isFlipped = false;
+            var sr = Owner?.GetComponentInChildren<SpriteRenderer>();
+            if (sr != null && sr.flipX) isFlipped = true;
 
-            // 2. Анимация вспышки
-            if (activeSlashRoutine != null)
+            if (direction == AttackDirection.Left || direction == AttackDirection.UpLeft || direction == AttackDirection.DownLeft)
             {
-                StopCoroutine(activeSlashRoutine);
+                isFlipped = true;
             }
-            activeSlashRoutine = StartCoroutine(AnimateSlash());
+
+            // 1. Pixel-art визуальный эффект взмаха меча
+            if (slashVfx != null)
+            {
+                float angle = customAngle ?? direction.ToAngle();
+                slashVfx.PlaySlash(worldCenter, direction, angle, isFlipped);
+            }
+
+            // 2. Отладочный процедурный меш
+            if (showDebugMesh)
+            {
+                BuildBoxMesh(localCenter, boxSize);
+                if (activeSlashRoutine != null)
+                {
+                    StopCoroutine(activeSlashRoutine);
+                }
+                activeSlashRoutine = StartCoroutine(AnimateSlash());
+            }
+            else
+            {
+                if (meshRenderer != null) meshRenderer.enabled = false;
+            }
 
             // 3. Проверка попадания по целям строго в границах своего сектора
             CheckHitsInBox(worldCenter, boxSize, direction);
@@ -313,14 +378,104 @@ namespace Fencing
         private readonly HashSet<Collider2D> _hitTargetsInCurrentSwing = new HashSet<Collider2D>();
         private readonly HashSet<IHurtboxTarget2D> _hitReceiversInCurrentSwing = new HashSet<IHurtboxTarget2D>();
 
+        private float GetHorizontalAttackSign(AttackDirection direction)
+        {
+            switch (direction)
+            {
+                case AttackDirection.UpRight:
+                case AttackDirection.Right:
+                case AttackDirection.DownRight:
+                    return 1f;
+
+                case AttackDirection.UpLeft:
+                case AttackDirection.Left:
+                case AttackDirection.DownLeft:
+                    return -1f;
+
+                default:
+                    var sr = Owner != null ? Owner.GetComponentInChildren<SpriteRenderer>() : null;
+                    return (sr != null && sr.flipX) ? -1f : 1f;
+            }
+        }
+
         private void CheckHitsInBox(Vector2 worldCenter, Vector2 size, AttackDirection attackDir)
         {
             _hitTargetsInCurrentSwing.Clear();
             _hitReceiversInCurrentSwing.Clear();
 
+            Transform ownerTransform = Owner;
+            bool hitAny = false;
+
+            float playerStrikeDirX = GetHorizontalAttackSign(attackDir);
+            float playerPosX = ownerTransform != null ? ownerTransform.position.x : transform.position.x;
+
+            // 0. ПРОВЕРКА ПАРИРОВАНИЯ:
+            // Парирование засчитывается ТОЛЬКО если:
+            // 1) Атака игрока направлена в сторону врага (нельзя парировать спиной, отворачиваясь от врага)
+            // 2) Атаки игрока и врага направлены навстречу друг другу (враг бьёт в сторону игрока, а не от него)
+            // 3) Зона атаки игрока физически пересекается с хитбоксом атаки врага
+            var enemies = EnemyAIController2D.ActiveEnemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var enemy = enemies[i];
+                if (enemy == null || enemy.IsDead || !enemy.gameObject.activeInHierarchy) continue;
+
+                if (enemy.TryGetParryableAttackHitbox(out Vector2 enemyAtkCenter, out Vector2 enemyAtkSize))
+                {
+                    float dxToEnemy = enemy.transform.position.x - playerPosX;
+                    bool attackingTowardsEnemy = (dxToEnemy * playerStrikeDirX) > 0f;
+                    bool clashingHeadOn = (playerStrikeDirX * enemy.FacingDirection) < 0f;
+
+                    if (!attackingTowardsEnemy || !clashingHeadOn)
+                    {
+                        continue;
+                    }
+
+                    // Проверяем пересечение по X от ближнего края выпада игрока (0.10м перед игроком) до дальнего края хитбокса,
+                    // чтобы столкновение клинков корректно срабатывало как на дистанции, так и вплотную лицом к лицу.
+                    float playerFarX = worldCenter.x + playerStrikeDirX * (size.x * 0.5f);
+                    float playerNearX = playerPosX + playerStrikeDirX * 0.10f;
+                    float playerMinX = Mathf.Min(playerNearX, playerFarX);
+                    float playerMaxX = Mathf.Max(playerNearX, playerFarX);
+
+                    float enemyMinX = enemyAtkCenter.x - enemyAtkSize.x * 0.5f;
+                    float enemyMaxX = enemyAtkCenter.x + enemyAtkSize.x * 0.5f;
+
+                    bool overlapsX = (playerMinX <= enemyMaxX) && (playerMaxX >= enemyMinX);
+                    bool overlapsY = Mathf.Abs(worldCenter.y - enemyAtkCenter.y) <= (size.y + enemyAtkSize.y) * 0.5f;
+
+                    if (overlapsX && overlapsY)
+                    {
+                        enemy.ParryStun();
+                        hitAny = true;
+
+                        // Помечаем врага как обработанного в текущем взмахе, чтобы он не получил двойной урон/отталкивание в этот же кадр
+                        _hitReceiversInCurrentSwing.Add(enemy);
+                        var enemyCols = enemy.GetComponentsInChildren<Collider2D>();
+                        for (int c = 0; c < enemyCols.Length; c++)
+                        {
+                            if (enemyCols[c] != null)
+                            {
+                                _hitTargetsInCurrentSwing.Add(enemyCols[c]);
+                            }
+                        }
+
+                        Vector2 clashPoint = (worldCenter + enemyAtkCenter) * 0.5f;
+                        float hSign = GetHorizontalKnockbackSign(attackDir, enemy.transform);
+                        Combat.Common.CombatHitSparks.SpawnWhiteSparks(clashPoint, new Vector2(hSign, 0.4f).normalized, 16);
+
+                        if (Combat.Audio.SoundManager.Instance != null)
+                        {
+                            Combat.Audio.SoundManager.Instance.PlayParry();
+                        }
+
+                        TriggerPlayerHitstop(0.06f);
+                    }
+                }
+            }
+
             // 1. Проверка попадания по любым коллайдерам целей/врагов
             Collider2D[] hits = Physics2D.OverlapBoxAll(worldCenter, size, 0f);
-            bool hitAny = false;
 
             CombatZone targetZone = DirectionToCombatZone(attackDir);
 
@@ -330,8 +485,6 @@ namespace Fencing
             {
                 effectiveDamage *= RoguelikeUpgradeManager.Instance.PlayerDamageMultiplier;
             }
-
-            Transform ownerTransform = Owner;
 
             foreach (var hit in hits)
             {

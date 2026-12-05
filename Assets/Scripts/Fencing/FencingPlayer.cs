@@ -17,10 +17,29 @@ namespace Fencing
         [Tooltip("Хитбокс рассечения мечом")]
         [SerializeField] private SwordHitbox swordHitbox;
 
+        [Header("--- Настройки атаки ---")]
+        [Tooltip("Длительность анимации удара в секундах (синхронизируется с PlayerAnimationController2D)")]
+        [Min(0.01f)]
+        [SerializeField] private float attackDuration = 1.0f;
+
         private SpriteRenderer spriteRenderer;
         private Combat.Player.PlayerAnimationController2D animController;
+        private bool _hasPendingAttack;
+        private AttackDirection _pendingAttackDirection;
+        private float _pendingAttackAngle;
 
         public StanceType CurrentStance => (fencingWheel != null) ? fencingWheel.CurrentStance : StanceType.Fencing;
+        public bool IsAttacking => (animController != null && animController.IsAttacking);
+
+        public float AttackDuration
+        {
+            get => animController != null ? animController.AttackDuration : attackDuration;
+            set
+            {
+                attackDuration = Mathf.Max(0.05f, value);
+                if (animController != null) animController.AttackDuration = attackDuration;
+            }
+        }
 
         public void ToggleStance()
         {
@@ -50,6 +69,17 @@ namespace Fencing
             }
 
             animController = GetComponent<Combat.Player.PlayerAnimationController2D>();
+            if (animController != null)
+            {
+                if (Mathf.Abs(attackDuration - 1.0f) > 0.001f)
+                {
+                    animController.AttackDuration = attackDuration;
+                }
+                else
+                {
+                    attackDuration = animController.AttackDuration;
+                }
+            }
 
             SetupPlayerVisual();
         }
@@ -61,6 +91,13 @@ namespace Fencing
                 fencingWheel.OnAttack += HandleAttack;
                 fencingWheel.OnStanceChanged += HandleStanceChanged;
             }
+
+            if (animController == null) animController = GetComponent<Combat.Player.PlayerAnimationController2D>();
+            if (animController != null)
+            {
+                animController.OnAttackStrike += HandleAttackStrike;
+                animController.OnAttackCancelled += HandleAttackCancelled;
+            }
         }
 
         private void OnDisable()
@@ -70,6 +107,13 @@ namespace Fencing
                 fencingWheel.OnAttack -= HandleAttack;
                 fencingWheel.OnStanceChanged -= HandleStanceChanged;
             }
+
+            if (animController != null)
+            {
+                animController.OnAttackStrike -= HandleAttackStrike;
+                animController.OnAttackCancelled -= HandleAttackCancelled;
+            }
+            _hasPendingAttack = false;
         }
 
         private void HandleStanceChanged(StanceType stance)
@@ -136,24 +180,68 @@ namespace Fencing
                 return;
             }
 
+            // Нельзя прервать текущий удар или атаковать повторно, пока идет анимация
+            if (IsAttacking)
+            {
+                return;
+            }
+
             string arrow = FencingWheelUI.GetDirectionArrow(direction);
             Debug.Log($"<color=#33CCFF>[Fencing Slash]</color> Игрок наносит удар в направлении: <b>{direction} {arrow}</b>");
 
-            if (swordHitbox != null)
+            if (animController == null) animController = GetComponent<Combat.Player.PlayerAnimationController2D>();
+            float duration = attackDuration;
+            float angle = (fencingWheel != null) ? fencingWheel.GetSectorCenterAngle(direction) : direction.ToAngle();
+
+            var pc = GetComponent<Combat.Player.PlayerController2D>();
+            Vector2 dirVec = direction.ToVector2();
+            if (Mathf.Abs(dirVec.x) > 0.05f)
             {
-                float angle = (fencingWheel != null) ? fencingWheel.GetSectorCenterAngle(direction) : direction.ToAngle();
-                swordHitbox.PerformSlash(direction, angle);
+                if (pc != null) pc.SetFacing(dirVec.x);
+                else if (spriteRenderer != null) spriteRenderer.flipX = (dirVec.x < 0f);
             }
 
-            if (animController == null) animController = GetComponent<Combat.Player.PlayerAnimationController2D>();
             if (animController != null)
             {
+                _pendingAttackDirection = direction;
+                _pendingAttackAngle = angle;
+                _hasPendingAttack = true;
+
                 animController.PlayAttackAnimation(direction);
+                duration = animController.EffectiveAttackDuration;
+
+                if (pc != null)
+                {
+                    pc.ApplyAttackLock(duration);
+                }
             }
-            Vector2 dirVec = direction.ToVector2();
-            if (Mathf.Abs(dirVec.x) > 0.05f && spriteRenderer != null)
+            else
             {
-                spriteRenderer.flipX = (dirVec.x < 0f);
+                if (pc != null)
+                {
+                    pc.ApplyAttackLock(duration);
+                }
+                ExecuteAttackStrike(direction, angle);
+            }
+        }
+
+        private void HandleAttackStrike()
+        {
+            if (!_hasPendingAttack) return;
+            _hasPendingAttack = false;
+            ExecuteAttackStrike(_pendingAttackDirection, _pendingAttackAngle);
+        }
+
+        private void HandleAttackCancelled()
+        {
+            _hasPendingAttack = false;
+        }
+
+        private void ExecuteAttackStrike(AttackDirection direction, float angle)
+        {
+            if (swordHitbox != null)
+            {
+                swordHitbox.PerformSlash(direction, angle);
             }
 
             if (Combat.Audio.SoundManager.Instance != null)

@@ -32,6 +32,14 @@ namespace Combat.UI
 
         [Header("--- Combat & Hitboxes UI ---")]
         [SerializeField] private Toggle showHitboxesToggle;
+        [SerializeField] private Toggle immortalOneHpToggle;
+
+        [Header("--- Arche Particles Test UI ---")]
+        [SerializeField] private GameObject archeParticlePrefab;
+        [SerializeField] private int testArcheSpawnCount = 5;
+        [SerializeField] private Button spawnPickableArcheButton;
+        [SerializeField] private Button spawnUnpickableArcheButton;
+        [SerializeField] private Button clearArcheButton;
 
         [Header("--- Fencing Wheel UI ---")]
         [SerializeField] private Toggle showWheelToggle;
@@ -94,7 +102,14 @@ namespace Combat.UI
 
         private bool _isUpdatingUI = false;
 
+        public static bool IsAnyOpen { get; private set; }
         public bool IsOpen => settingsPanel != null && settingsPanel.activeSelf;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticOpenFlag()
+        {
+            IsAnyOpen = false;
+        }
 
         private void Awake()
         {
@@ -128,6 +143,8 @@ namespace Combat.UI
                 resetButton.onClick.AddListener(OnResetClicked);
             }
 
+            EnsureImmortalityToggle();
+            EnsureArcheTestControls();
             SetupControlListeners();
             InitializeAllToggleStyles();
         }
@@ -251,6 +268,7 @@ namespace Combat.UI
 
         private void SetPanelVisible(bool visible)
         {
+            IsAnyOpen = visible;
             if (settingsPanel != null)
             {
                 settingsPanel.SetActive(visible);
@@ -289,6 +307,24 @@ namespace Combat.UI
             if (showHitboxesToggle != null)
             {
                 showHitboxesToggle.onValueChanged.AddListener(OnShowHitboxesChanged);
+            }
+
+            if (immortalOneHpToggle != null)
+            {
+                immortalOneHpToggle.onValueChanged.AddListener(OnImmortalOneHpChanged);
+            }
+
+            if (spawnPickableArcheButton != null)
+            {
+                spawnPickableArcheButton.onClick.AddListener(OnSpawnPickableArcheClicked);
+            }
+            if (spawnUnpickableArcheButton != null)
+            {
+                spawnUnpickableArcheButton.onClick.AddListener(OnSpawnUnpickableArcheClicked);
+            }
+            if (clearArcheButton != null)
+            {
+                clearArcheButton.onClick.AddListener(OnClearArcheClicked);
             }
 
             if (showWheelToggle != null)
@@ -418,6 +454,12 @@ namespace Combat.UI
                 {
                     showHitboxesToggle.isOn = data.showHitboxes;
                     UpdateToggleVisuals(showHitboxesToggle, data.showHitboxes);
+                }
+
+                if (immortalOneHpToggle != null)
+                {
+                    immortalOneHpToggle.isOn = data.immortalOneHp;
+                    UpdateToggleVisuals(immortalOneHpToggle, data.immortalOneHp);
                 }
 
                 if (showWheelToggle != null)
@@ -607,6 +649,20 @@ namespace Combat.UI
             if (_isUpdatingUI) return;
             UpdateToggleVisuals(showHitboxesToggle, val);
             CommitChange(s => s.showHitboxes = val);
+        }
+
+        private void OnImmortalOneHpChanged(bool val)
+        {
+            if (_isUpdatingUI) return;
+            UpdateToggleVisuals(immortalOneHpToggle, val);
+            CommitChange(s =>
+            {
+                s.immortalOneHp = val;
+                if (CombatSettingsManager.Instance != null)
+                {
+                    CombatSettingsManager.Instance.ApplyPlayerSettings();
+                }
+            });
         }
 
         private void OnShowWheelChanged(bool val)
@@ -918,6 +974,7 @@ namespace Combat.UI
             var data = GetCurrentData();
             if (muteAudioToggle != null) UpdateToggleVisuals(muteAudioToggle, data.isMuted);
             if (showHitboxesToggle != null) UpdateToggleVisuals(showHitboxesToggle, data.showHitboxes);
+            if (immortalOneHpToggle != null) UpdateToggleVisuals(immortalOneHpToggle, data.immortalOneHp);
             if (showWheelToggle != null) UpdateToggleVisuals(showWheelToggle, data.showFencingWheel);
             if (enableDeadZoneToggle != null) UpdateToggleVisuals(enableDeadZoneToggle, data.enableDeadZone);
             if (showRuneBarOnlyInMagicToggle != null) UpdateToggleVisuals(showRuneBarOnlyInMagicToggle, data.showRuneBarOnlyInMagic);
@@ -1303,6 +1360,267 @@ namespace Combat.UI
                     hint.gameObject.SetActive(!inTutorial);
                 }
             }
+        }
+
+        public void EnsureImmortalityToggle()
+        {
+            if (settingsPanel == null) return;
+
+            var colAudio = settingsPanel.transform.Find("SettingsWindow/Body/ColAudio");
+            if (colAudio == null) return;
+
+            if (colAudio.Find("SecTitleImmortal") == null)
+            {
+                var secTemplate = colAudio.Find("SecTitleAudio");
+                if (secTemplate != null)
+                {
+                    var secGo = Instantiate(secTemplate.gameObject, colAudio);
+                    secGo.name = "SecTitleImmortal";
+                    var secRt = secGo.GetComponent<RectTransform>();
+                    if (secRt != null)
+                    {
+                        secRt.anchoredPosition = new Vector2(0f, -255f);
+                        secRt.sizeDelta = new Vector2(0f, 22f);
+                    }
+                    var secTxt = secGo.GetComponent<Text>();
+                    if (secTxt != null)
+                    {
+                        secTxt.text = "— БЕССМЕРТИЕ / ТЕСТ —";
+                    }
+                }
+            }
+
+            if (immortalOneHpToggle == null)
+            {
+                var existing = colAudio.Find("ImmortalOneHpToggle");
+                if (existing != null)
+                {
+                    immortalOneHpToggle = existing.GetComponent<Toggle>();
+                }
+            }
+
+            if (immortalOneHpToggle == null && muteAudioToggle != null)
+            {
+                var toggleGo = Instantiate(muteAudioToggle.gameObject, colAudio);
+                toggleGo.name = "ImmortalOneHpToggle";
+                var tRt = toggleGo.GetComponent<RectTransform>();
+                if (tRt != null)
+                {
+                    tRt.anchoredPosition = new Vector2(0f, -287f);
+                    tRt.sizeDelta = new Vector2(0f, 24f);
+                }
+
+                var toggle = toggleGo.GetComponent<Toggle>();
+                toggle.onValueChanged = new Toggle.ToggleEvent();
+                toggle.isOn = false;
+
+                var lbl = toggleGo.transform.Find("Label");
+                if (lbl != null)
+                {
+                    var txt = lbl.GetComponent<Text>();
+                    if (txt != null)
+                    {
+                        txt.text = "Бессмертие (остаётся 1 HP)";
+                    }
+                }
+
+                immortalOneHpToggle = toggle;
+            }
+
+            if (colAudio.Find("ImmortalInfoText") == null)
+            {
+                var infoTemplate = settingsPanel.transform.Find("SettingsWindow/Body/ColCombat/HitboxInfoText");
+                if (infoTemplate != null)
+                {
+                    var infoGo = Instantiate(infoTemplate.gameObject, colAudio);
+                    infoGo.name = "ImmortalInfoText";
+                    var iRt = infoGo.GetComponent<RectTransform>();
+                    if (iRt != null)
+                    {
+                        iRt.anchoredPosition = new Vector2(0f, -322f);
+                        iRt.sizeDelta = new Vector2(0f, 34f);
+                    }
+                    var iTxt = infoGo.GetComponent<Text>();
+                    if (iTxt != null)
+                    {
+                        iTxt.text = "Игрок не умирает от урона —\nздоровье остаётся на 1 HP.";
+                    }
+                }
+            }
+        }
+
+        public void EnsureArcheTestControls()
+        {
+            if (settingsPanel == null) return;
+
+            var colAudio = settingsPanel.transform.Find("SettingsWindow/Body/ColAudio");
+            if (colAudio == null) return;
+
+            // Аккуратно уплотняем блок бессмертия, чтобы блок спавна частиц поместился внутри колонки без наложений
+            var testAudioBtn = colAudio.Find("TestAudioButton")?.GetComponent<RectTransform>();
+            if (testAudioBtn != null)
+            {
+                testAudioBtn.anchoredPosition = new Vector2(0f, -193f);
+                testAudioBtn.sizeDelta = new Vector2(0f, 30f);
+            }
+
+            var secImmortal = colAudio.Find("SecTitleImmortal")?.GetComponent<RectTransform>();
+            if (secImmortal != null)
+            {
+                secImmortal.anchoredPosition = new Vector2(0f, -242f);
+                secImmortal.sizeDelta = new Vector2(0f, 20f);
+            }
+
+            if (immortalOneHpToggle != null)
+            {
+                var imRt = immortalOneHpToggle.GetComponent<RectTransform>();
+                if (imRt != null)
+                {
+                    imRt.anchoredPosition = new Vector2(0f, -268f);
+                    imRt.sizeDelta = new Vector2(0f, 24f);
+                }
+            }
+
+            var immInfo = colAudio.Find("ImmortalInfoText")?.GetComponent<RectTransform>();
+            if (immInfo != null)
+            {
+                immInfo.anchoredPosition = new Vector2(0f, -295f);
+                immInfo.sizeDelta = new Vector2(0f, 30f);
+            }
+
+            if (colAudio.Find("SecTitleArcheTest") == null)
+            {
+                var secTemplate = colAudio.Find("SecTitleAudio");
+                if (secTemplate != null)
+                {
+                    var secGo = Instantiate(secTemplate.gameObject, colAudio);
+                    secGo.name = "SecTitleArcheTest";
+                    var secRt = secGo.GetComponent<RectTransform>();
+                    if (secRt != null)
+                    {
+                        secRt.anchoredPosition = new Vector2(0f, -342f);
+                        secRt.sizeDelta = new Vector2(0f, 20f);
+                    }
+                    var secTxt = secGo.GetComponent<Text>();
+                    if (secTxt != null)
+                    {
+                        secTxt.text = "— ТЕСТ ЧАСТИЦ АРХЕ —";
+                    }
+                }
+            }
+
+            spawnPickableArcheButton = EnsureSettingsActionButton(
+                colAudio,
+                spawnPickableArcheButton,
+                "SpawnPickableArcheButton",
+                "+ Спавн Архе (подбираемые)",
+                -368f,
+                30f,
+                new Color(0.16f, 0.36f, 0.22f, 0.95f)
+            );
+
+            spawnUnpickableArcheButton = EnsureSettingsActionButton(
+                colAudio,
+                spawnUnpickableArcheButton,
+                "SpawnUnpickableArcheButton",
+                "+ Спавн Архе (неподбираемые)",
+                -404f,
+                30f,
+                new Color(0.42f, 0.32f, 0.10f, 0.95f)
+            );
+
+            clearArcheButton = EnsureSettingsActionButton(
+                colAudio,
+                clearArcheButton,
+                "ClearArcheButton",
+                "✕ Очистить частицы Архе",
+                -440f,
+                28f,
+                new Color(0.32f, 0.14f, 0.16f, 0.95f)
+            );
+        }
+
+        private Button EnsureSettingsActionButton(
+            Transform parent,
+            Button existingRef,
+            string objName,
+            string labelText,
+            float anchoredY,
+            float height,
+            Color bgColor)
+        {
+            if (existingRef == null)
+            {
+                var found = parent.Find(objName);
+                if (found != null) existingRef = found.GetComponent<Button>();
+            }
+
+            if (existingRef == null && testAudioButton != null)
+            {
+                var btnGo = Instantiate(testAudioButton.gameObject, parent);
+                btnGo.name = objName;
+                var rt = btnGo.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.anchoredPosition = new Vector2(0f, anchoredY);
+                    rt.sizeDelta = new Vector2(0f, height);
+                }
+
+                var img = btnGo.GetComponent<Image>();
+                if (img != null) img.color = bgColor;
+
+                var btn = btnGo.GetComponent<Button>();
+                btn.onClick = new Button.ButtonClickedEvent();
+
+                var txt = btnGo.GetComponentInChildren<Text>(true);
+                if (txt != null)
+                {
+                    txt.text = labelText;
+                    txt.fontSize = 12;
+                }
+
+                existingRef = btn;
+            }
+
+            return existingRef;
+        }
+
+        private void OnSpawnPickableArcheClicked()
+        {
+            SpawnTestArcheBurst(canBePickedUp: true);
+        }
+
+        private void OnSpawnUnpickableArcheClicked()
+        {
+            SpawnTestArcheBurst(canBePickedUp: false);
+        }
+
+        private void OnClearArcheClicked()
+        {
+            Combat.Props.ArcheParticlePickup.ClearAll();
+        }
+
+        private void SpawnTestArcheBurst(bool canBePickedUp)
+        {
+            GameObject prefab = archeParticlePrefab;
+            if (prefab == null)
+            {
+                var enemy = FindAnyObjectByType<EnemyAIController2D>();
+                if (enemy != null)
+                {
+                    prefab = enemy.ArcheParticlePrefab;
+                }
+            }
+
+            if (prefab == null)
+            {
+                Debug.LogWarning("[CombatSettingsUI] Не назначен archeParticlePrefab для спавна тестовых частиц Архе.");
+                return;
+            }
+
+            var player = FindAnyObjectByType<Combat.Player.PlayerHealth2D>();
+            Vector3 origin = player != null ? player.transform.position + Vector3.up * 0.85f : Vector3.zero;
+            Combat.Props.ArcheParticlePickup.SpawnBurst(prefab, origin, testArcheSpawnCount, canBePickedUp: canBePickedUp);
         }
 }
 

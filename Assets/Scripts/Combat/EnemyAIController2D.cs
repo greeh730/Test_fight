@@ -6,6 +6,7 @@ using UnityEngine.Events;
 using Combat.Player;
 using Combat.Common;
 using Combat.Navigation;
+using Combat.Props;
 
 namespace Combat
 {
@@ -88,6 +89,15 @@ namespace Combat
         [Tooltip("Цвет поверженного врага")]
         [SerializeField] private Color defeatColor = new Color(0.28f, 0.28f, 0.28f, 0.75f);
 
+        [Header("--- Arche Currency Drop ---")]
+        [Tooltip("Префаб частицы Архе, выпадающей при смерти врага")]
+        [SerializeField] private GameObject archeParticlePrefab;
+        [SerializeField, Min(0)] private int archeDropCount = 5;
+        [SerializeField] private Vector2 archeHorizontalSpeedRange = new Vector2(2.0f, 5.2f);
+        [SerializeField] private Vector2 archeVerticalSpeedRange = new Vector2(4.6f, 7.6f);
+
+        public GameObject ArcheParticlePrefab => archeParticlePrefab;
+
         [Header("--- Vision & Detection (FOV) ---")]
         [Tooltip("Дистанция обнаружения игрока (радиус обзора)")]
         [SerializeField] private float detectionRange = 9.0f;
@@ -153,16 +163,23 @@ namespace Combat
         [SerializeField] private float separationDistance = 1.15f;
 
         [Header("--- Attack Parameters (Straight Mid Strike) ---")]
+        [Tooltip("Синхронизировать тайминги замаха, удара и восстановления напрямую с кадрами анимации (враг бьёт строго в такт анимации)")]
+        [SerializeField] private bool syncAttackTimingWithAnimation = true;
+
+        [Tooltip("Множитель скорости анимации и фаз атаки при включенной синхронизации (1.0 = оригинальная скорость кадров, без верхнего ограничения)")]
+        [Min(0.01f)]
+        [SerializeField] private float attackAnimationSpeed = 1.0f;
+
         [Tooltip("Дистанция до игрока для начала замаха")]
         [SerializeField] private float attackRange = 2.05f;
 
-        [Tooltip("Длительность фазы замаха (телеграфа)")]
+        [Tooltip("Длительность фазы замаха (телеграфа) при выключенной синхронизации")]
         [SerializeField] private float telegraphDuration = 0.70f;
 
-        [Tooltip("Длительность активной фазы удара")]
+        [Tooltip("Длительность активной фазы удара при выключенной синхронизации")]
         [SerializeField] private float activeStrikeDuration = 0.15f;
 
-        [Tooltip("Длительность задержки восстановления после удара")]
+        [Tooltip("Длительность задержки восстановления после удара при выключенной синхронизации")]
         [SerializeField] private float recoveryDuration = 0.55f;
 
         [Tooltip("Урон прямого удара врага")]
@@ -172,29 +189,45 @@ namespace Combat
         [SerializeField] private Vector2 knockbackToPlayer = new Vector2(7f, 3.5f);
 
         [Tooltip("Импульс выпада врага вперед при ударе")]
-        [SerializeField] private float strikeLungeForce = 2.8f;
+        [SerializeField] private float strikeLungeForce = 2.2f;
 
-        [Tooltip("Смещение хитбокса прямого среднего удара")]
-        [SerializeField] private Vector2 hitboxOffset = new Vector2(1.15f, -0.40f);
+        [Tooltip("Смещение хитбокса прямого среднего удара (соответствует игроку)")]
+        [SerializeField] private Vector2 hitboxOffset = new Vector2(1.20f, -0.53f);
 
-        [Tooltip("Размер хитбокса прямого среднего удара")]
-        [SerializeField] private Vector2 hitboxSize = new Vector2(1.5f, 0.85f);
+        [Tooltip("Размер хитбокса прямого среднего удара (1.50 x 0.38 как у игрока)")]
+        [SerializeField] private Vector2 hitboxSize = new Vector2(1.50f, 0.38f);
 
         [Header("--- Attack Variants (Anti-Air & Mix-Up) ---")]
+        [Tooltip("Разрешить врагу бить ТОЛЬКО средними атаками по центру (влево и вправо)")]
+        [SerializeField] private bool onlyMidAttacks = true;
+
+        [Tooltip("Вероятность провести верхний рубящий удар (High Slash) вместо прямого среднего")]
+        [SerializeField] [Range(0f, 1f)] private float highAttackChance = 0f;
+
         [Tooltip("Вероятность провести подсечку по ногам (Low Sweep) вместо прямого среднего удара")]
-        [SerializeField] [Range(0f, 1f)] private float lowSweepChance = 0.35f;
+        [SerializeField] [Range(0f, 1f)] private float lowSweepChance = 0f;
 
-        [Tooltip("Смещение хитбокса удара вверх над собой (Anti-Air)")]
-        [SerializeField] private Vector2 upHitboxOffset = new Vector2(0.50f, 0.40f);
+        [Header("--- Parry Settings ---")]
+        [Tooltip("Разрешить парирование не только в красной активной фазе, но и во время телеграфа удара")]
+        [SerializeField] private bool allowParryDuringTelegraph = true;
 
-        [Tooltip("Размер хитбокса удара вверх над собой (Anti-Air)")]
-        [SerializeField] private Vector2 upHitboxSize = new Vector2(1.6f, 1.35f);
+        [Tooltip("С какой доли замаха открыто окно парирования (0 = весь замах, 0.5 = вторая половина)")]
+        [SerializeField] [Range(0f, 1f)] private float telegraphParryStartFraction = 0.0f;
+
+        [Tooltip("Длительность оглушения врага при успешном парировании (сек)")]
+        [SerializeField] private float parryStunDuration = 2.5f;
+
+        [Tooltip("Смещение хитбокса верхнего рубящего удара (High)")]
+        [SerializeField] private Vector2 upHitboxOffset = new Vector2(1.20f, 0.07f);
+
+        [Tooltip("Размер хитбокса верхнего рубящего удара (1.50 x 0.38 как у игрока)")]
+        [SerializeField] private Vector2 upHitboxSize = new Vector2(1.50f, 0.38f);
 
         [Tooltip("Смещение хитбокса нижней подсечки по ногам (Low Sweep)")]
-        [SerializeField] private Vector2 lowHitboxOffset = new Vector2(1.15f, -1.10f);
+        [SerializeField] private Vector2 lowHitboxOffset = new Vector2(1.20f, -1.13f);
 
-        [Tooltip("Размер хитбокса нижней подсечки по ногам (Low Sweep)")]
-        [SerializeField] private Vector2 lowHitboxSize = new Vector2(1.5f, 0.6f);
+        [Tooltip("Размер хитбокса нижней подсечки по ногам (1.50 x 0.38 как у игрока)")]
+        [SerializeField] private Vector2 lowHitboxSize = new Vector2(1.50f, 0.38f);
 
         [Header("--- Visuals & Face ---")]
         [SerializeField] private Color normalColor = Color.white; // Чистый белый для детального спрайта
@@ -205,6 +238,7 @@ namespace Combat
         [Header("--- Components & Visualizer ---")]
         [SerializeField] private EnemyTelegraphVisualizer2D telegraphVisualizer;
         [SerializeField] private EnemyAnimationController2D animationController;
+        [SerializeField] private Fencing.SwordSlashVFX slashVfx;
 
         // State
         public EnemyState CurrentState { get; private set; } = EnemyState.Idle;
@@ -345,6 +379,12 @@ namespace Combat
         private float _jumpMaxDurationTimer = 0f;
         private float _activeJumpForwardSpeed = 0f;
         private float _activeJumpTargetY = 0f;
+
+        // Parry / Active Attack Hitbox tracking
+        private bool _hasActiveAttackHitbox = false;
+        private Vector2 _currentAttackHitboxOffset = Vector2.zero;
+        private Vector2 _currentAttackHitboxSize = Vector2.zero;
+        private float _telegraphProgress = 0f;
         public IReadOnlyList<NavPathStep> CurrentNavPath => _currentNavPath;
         public int CurrentPathIndex => _currentPathIndex;
 
@@ -419,6 +459,8 @@ namespace Combat
                 telegraphVisualizer = GetComponent<EnemyTelegraphVisualizer2D>();
                 if (telegraphVisualizer == null) telegraphVisualizer = gameObject.AddComponent<EnemyTelegraphVisualizer2D>();
             }
+
+            EnsureSlashVFX();
 
             if (staminaBar == null)
             {
@@ -1872,6 +1914,33 @@ namespace Combat
             }
         }
 
+        public void EnsureSlashVFX()
+        {
+            if (slashVfx == null)
+            {
+                slashVfx = GetComponentInChildren<Fencing.SwordSlashVFX>(true);
+                if (slashVfx == null)
+                {
+                    GameObject vfxObj = new GameObject("SwordSlashVFX");
+                    vfxObj.transform.SetParent(transform, false);
+                    slashVfx = vfxObj.AddComponent<Fencing.SwordSlashVFX>();
+                }
+            }
+            slashVfx.EnsureInitialized();
+        }
+
+        private static Fencing.AttackDirection ToAttackDirection(CombatZone zone, float facingDir)
+        {
+            bool isLeft = facingDir < 0f;
+            switch (zone)
+            {
+                case CombatZone.High: return isLeft ? Fencing.AttackDirection.UpLeft : Fencing.AttackDirection.UpRight;
+                case CombatZone.Low:  return isLeft ? Fencing.AttackDirection.DownLeft : Fencing.AttackDirection.DownRight;
+                case CombatZone.Mid:
+                default:              return isLeft ? Fencing.AttackDirection.Left : Fencing.AttackDirection.Right;
+            }
+        }
+
         public Vector2 GetHitboxCenter()
         {
             return GetHitboxCenter(hitboxOffset);
@@ -1911,71 +1980,109 @@ namespace Combat
             string attackName = "Прямой средний удар врага";
             Vector2 strikeLunge = new Vector2(FacingDirection * strikeLungeForce, 0f);
 
-            if (_disorientTimer > 0f)
+            if (!onlyMidAttacks)
             {
-                // Удар наугад вслепую во время густого дыма
-                float r = UnityEngine.Random.value;
-                if (r < 0.33f)
+                if (_disorientTimer > 0f)
                 {
-                    chosenZone = CombatZone.High;
-                    chosenOffset = upHitboxOffset;
-                    chosenSize = upHitboxSize;
-                    attackName = "Удар врага вслепую вверх (High)";
-                    strikeLunge = new Vector2(0f, 1.8f);
-                }
-                else if (r < 0.66f)
-                {
-                    chosenZone = CombatZone.Low;
-                    chosenOffset = lowHitboxOffset;
-                    chosenSize = lowHitboxSize;
-                    attackName = "Удар врага вслепую по ногам (Low)";
-                    strikeLunge = new Vector2(FacingDirection * (strikeLungeForce * 1.15f), 0f);
+                    // Удар наугад вслепую во время густого дыма
+                    float r = UnityEngine.Random.value;
+                    if (r < 0.33f)
+                    {
+                        chosenZone = CombatZone.High;
+                        chosenOffset = upHitboxOffset;
+                        chosenSize = upHitboxSize;
+                        attackName = "Удар врага вслепую вверх (High)";
+                        strikeLunge = new Vector2(0f, 1.8f);
+                    }
+                    else if (r < 0.66f)
+                    {
+                        chosenZone = CombatZone.Low;
+                        chosenOffset = lowHitboxOffset;
+                        chosenSize = lowHitboxSize;
+                        attackName = "Удар врага вслепую по ногам (Low)";
+                        strikeLunge = new Vector2(FacingDirection * (strikeLungeForce * 1.15f), 0f);
+                    }
+                    else
+                    {
+                        chosenZone = CombatZone.Mid;
+                        chosenOffset = hitboxOffset;
+                        chosenSize = hitboxSize;
+                        attackName = "Прямой удар врага вслепую (Mid)";
+                        strikeLunge = new Vector2(FacingDirection * strikeLungeForce, 0f);
+                    }
                 }
                 else
                 {
-                    chosenZone = CombatZone.Mid;
-                    chosenOffset = hitboxOffset;
-                    chosenSize = hitboxSize;
-                    attackName = "Прямой удар врага вслепую (Mid)";
-                    strikeLunge = new Vector2(FacingDirection * strikeLungeForce, 0f);
-                }
-            }
-            else
-            {
-                float dy = (_playerTransform != null) ? (_playerTransform.position.y - transform.position.y) : 0f;
-                float absDx = (_playerTransform != null) ? Mathf.Abs(_playerTransform.position.x - transform.position.x) : 0f;
+                    float dy = (_playerTransform != null) ? (_playerTransform.position.y - transform.position.y) : 0f;
+                    float absDx = (_playerTransform != null) ? Mathf.Abs(_playerTransform.position.x - transform.position.x) : 0f;
 
-                if (dy > 1.0f && absDx < 1.9f)
-                {
-                    chosenZone = CombatZone.High;
-                    chosenOffset = upHitboxOffset;
-                    chosenSize = upHitboxSize;
-                    attackName = "Вертикальный удар врага вверх (Anti-Air)";
-                    strikeLunge = new Vector2(0f, 2.4f);
-                }
-                else if (UnityEngine.Random.value < lowSweepChance)
-                {
-                    chosenZone = CombatZone.Low;
-                    chosenOffset = lowHitboxOffset;
-                    chosenSize = lowHitboxSize;
-                    attackName = "Нижняя подсечка врага по ногам";
-                    strikeLunge = new Vector2(FacingDirection * (strikeLungeForce * 1.15f), 0f);
+                    if (dy > 0.85f && absDx < 1.9f)
+                    {
+                        chosenZone = CombatZone.High;
+                        chosenOffset = upHitboxOffset;
+                        chosenSize = upHitboxSize;
+                        attackName = "Вертикальный удар врага вверх (Anti-Air)";
+                        strikeLunge = new Vector2(FacingDirection * (strikeLungeForce * 0.4f), dy > 1.2f ? 2.2f : 0f);
+                    }
+                    else
+                    {
+                        float roll = UnityEngine.Random.value;
+                        if (roll < highAttackChance)
+                        {
+                            chosenZone = CombatZone.High;
+                            chosenOffset = upHitboxOffset;
+                            chosenSize = upHitboxSize;
+                            attackName = "Верхний рубящий удар врага (High)";
+                            strikeLunge = new Vector2(FacingDirection * (strikeLungeForce * 0.7f), 0f);
+                        }
+                        else if (roll < highAttackChance + lowSweepChance)
+                        {
+                            chosenZone = CombatZone.Low;
+                            chosenOffset = lowHitboxOffset;
+                            chosenSize = lowHitboxSize;
+                            attackName = "Нижняя подсечка врага по ногам";
+                            strikeLunge = new Vector2(FacingDirection * (strikeLungeForce * 1.15f), 0f);
+                        }
+                    }
                 }
             }
+
+            float usedTelegraph = telegraphDuration;
+            float usedActiveStrike = activeStrikeDuration;
+            float usedRecovery = recoveryDuration;
+            bool useUniformAnimSpeed = false;
+
+            if (syncAttackTimingWithAnimation && animationController != null)
+            {
+                animationController.GetAttackPhaseDurations(
+                    chosenZone,
+                    attackAnimationSpeed,
+                    out usedTelegraph,
+                    out usedActiveStrike,
+                    out usedRecovery
+                );
+                useUniformAnimSpeed = true;
+            }
+
+            // Фиксируем активный хитбокс атаки для возможности парирования
+            _hasActiveAttackHitbox = true;
+            _currentAttackHitboxOffset = chosenOffset;
+            _currentAttackHitboxSize = chosenSize;
+            _telegraphProgress = 0f;
 
             // 1. ФАЗА ТЕЛЕГРАФА (WINDUP)
             CurrentState = EnemyState.TelegraphWindup;
             OnTelegraphStarted?.Invoke();
             if (animationController != null)
             {
-                animationController.StartAttackAnimation(chosenZone, telegraphDuration, activeStrikeDuration, recoveryDuration);
+                animationController.StartAttackAnimation(chosenZone, usedTelegraph, usedActiveStrike, usedRecovery, useUniformAnimSpeed);
             }
             float timer = 0f;
 
-            while (timer < telegraphDuration)
+            while (timer < usedTelegraph)
             {
                 timer += Time.deltaTime;
-                float progress = timer / telegraphDuration;
+                _telegraphProgress = Mathf.Clamp01(timer / Mathf.Max(0.01f, usedTelegraph));
 
                 // Пульсация и показ полупрозрачного предупреждающего хитбокса
                 float pulse = 0.5f + 0.5f * Mathf.Sin(timer * 18f);
@@ -1985,15 +2092,24 @@ namespace Combat
                 yield return null;
             }
 
+            _telegraphProgress = 1f;
+
             // 2. АКТИВНАЯ ФАЗА УДАРА (ACTIVE STRIKE)
             CurrentState = EnemyState.ActiveStrike;
             OnActiveStrike?.Invoke();
             if (animationController != null)
             {
-                animationController.TriggerActiveStrike(chosenZone, activeStrikeDuration, recoveryDuration);
+                animationController.TriggerActiveStrike(chosenZone, usedActiveStrike, usedRecovery);
             }
             Vector2 strikeCenter = GetHitboxCenter(chosenOffset);
             telegraphVisualizer.ShowActiveStrike(strikeCenter, chosenSize);
+
+            if (slashVfx == null) EnsureSlashVFX();
+            if (slashVfx != null)
+            {
+                Fencing.AttackDirection vfxDir = ToAttackDirection(chosenZone, FacingDirection);
+                slashVfx.PlaySlash(strikeCenter, vfxDir, 0f, FacingDirection < 0f);
+            }
 
             // Микро-рывок вперед или подскок при ударе
             if (_rb != null)
@@ -2001,12 +2117,19 @@ namespace Combat
                 _rb.linearVelocity = new Vector2(strikeLunge.x, _rb.linearVelocity.y + strikeLunge.y);
             }
 
-            // Проверка нанесения урона игроку
-            CheckHitPlayer(strikeCenter, chosenSize, chosenZone, chosenOffset, attackName);
+            // Даем игроку окно активной красной зоны: если за это время игрок парирует,
+            // корутина будет остановлена в Stun(), и CheckHitPlayer не нанесет урон.
+            yield return new WaitForSeconds(usedActiveStrike);
 
-            yield return new WaitForSeconds(activeStrikeDuration);
+            // Если атака не была сбита парированием — проверяем попадание по игроку
+            if (CurrentState == EnemyState.ActiveStrike)
+            {
+                strikeCenter = GetHitboxCenter(chosenOffset);
+                CheckHitPlayer(strikeCenter, chosenSize, chosenZone, chosenOffset, attackName, usedTelegraph, usedActiveStrike, usedRecovery);
+            }
 
             // 3. ФАЗА ВОССТАНОВЛЕНИЯ (RECOVERY)
+            _hasActiveAttackHitbox = false;
             CurrentState = EnemyState.Recovery;
             telegraphVisualizer.HideHitbox();
             if (_rb != null)
@@ -2014,7 +2137,7 @@ namespace Combat
                 _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             }
 
-            yield return new WaitForSeconds(recoveryDuration);
+            yield return new WaitForSeconds(usedRecovery);
 
             if (animationController != null)
             {
@@ -2033,7 +2156,7 @@ namespace Combat
             _stateRoutine = null;
         }
 
-        private void CheckHitPlayer(Vector2 center, Vector2 size, CombatZone zone, Vector2 offset, string attackName)
+        private void CheckHitPlayer(Vector2 center, Vector2 size, CombatZone zone, Vector2 offset, string attackName, float usedTelegraph, float usedActiveStrike, float usedRecovery)
         {
             _overlapResults.Clear();
             int count = Physics2D.OverlapBox(center, size, 0f, _playerFilter, _overlapResults);
@@ -2062,9 +2185,9 @@ namespace Combat
                         zone,
                         offset,
                         size,
-                        telegraphDuration,
-                        activeStrikeDuration,
-                        recoveryDuration,
+                        usedTelegraph,
+                        usedActiveStrike,
+                        usedRecovery,
                         attackDamage,
                         kbToPlayer,
                         new Color(1f, 0.2f, 0.2f, 1f)
@@ -2278,6 +2401,8 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
 
+            _hasActiveAttackHitbox = false;
+            if (slashVfx != null) slashVfx.StopSlash();
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (telegraphVisualizer != null)
             {
@@ -2297,10 +2422,47 @@ namespace Combat
         }
 
         /// <summary>
+        /// Возвращает мировой центр и размер активного (парируемого) хитбокса атаки врага.
+        /// Работает в активной красной фазе удара (ActiveStrike) и при allowParryDuringTelegraph во время замаха.
+        /// </summary>
+        public bool TryGetParryableAttackHitbox(out Vector2 center, out Vector2 size)
+        {
+            center = Vector2.zero;
+            size = Vector2.zero;
+
+            if (!_hasActiveAttackHitbox || CurrentState == EnemyState.Dead || CurrentState == EnemyState.Stunned)
+            {
+                return false;
+            }
+
+            bool isActivePhase = (CurrentState == EnemyState.ActiveStrike);
+            bool isTelegraphPhase = (allowParryDuringTelegraph && CurrentState == EnemyState.TelegraphWindup && _telegraphProgress >= telegraphParryStartFraction);
+
+            if (!isActivePhase && !isTelegraphPhase)
+            {
+                return false;
+            }
+
+            center = GetHitboxCenter(_currentAttackHitboxOffset);
+            size = _currentAttackHitboxSize;
+            return true;
+        }
+
+        /// <summary>
+        /// Мгновенно оглушает врага при попадании игрока в зону его атаки (без UI-всплывашек).
+        /// </summary>
+        public void ParryStun()
+        {
+            Stun(parryStunDuration, showPopup: false);
+        }
+
+        /// <summary>
         /// Отменяет текущую атаку врага, гасит визуализаторы замаха и переводит в Idle.
         /// </summary>
         public void CancelAttack()
         {
+            _hasActiveAttackHitbox = false;
+            if (slashVfx != null) slashVfx.StopSlash();
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
             if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
@@ -2316,10 +2478,12 @@ namespace Combat
         /// Принудительно оглушает врага (вызывается при успешном парировании игрока).
         /// Срывает любые замахи и действия, останавливает врага и открывает его для комбо.
         /// </summary>
-        public void Stun(float duration)
+        public void Stun(float duration, bool showPopup = true)
         {
             if (CurrentState == EnemyState.Dead) return;
 
+            _hasActiveAttackHitbox = false;
+            if (slashVfx != null) slashVfx.StopSlash();
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
             if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
@@ -2336,7 +2500,7 @@ namespace Combat
             float effectiveStun = CalculateEffectiveStunDuration(duration);
             _stateRoutine = StartCoroutine(StunRoutine(effectiveStun, replenishStaminaAfter: false));
 
-            if (telegraphVisualizer != null)
+            if (showPopup && telegraphVisualizer != null)
             {
                 telegraphVisualizer.SpawnCustomPopup(transform.position + Vector3.up * 1.3f, $"[ОГЛУШЕН! {effectiveStun:F1}с]", new Color(1f, 0.85f, 0.2f));
             }
@@ -2544,6 +2708,7 @@ namespace Combat
             {
                 // Замах ускоряется (длительность делится на множитель скорости, но не меньше 0.35с)
                 telegraphDuration = Mathf.Max(0.35f, telegraphDuration / telegraphSpeedMultiplier);
+                attackAnimationSpeed = Mathf.Max(0.01f, attackAnimationSpeed * telegraphSpeedMultiplier);
             }
 
             if (damageMultiplier > 0.01f)
@@ -2634,6 +2799,10 @@ namespace Combat
             attackDamage = Mathf.Round(attackDamage * profile.damageMultiplier);
             telegraphDuration *= profile.attackIntervalMultiplier;
             recoveryDuration *= profile.attackIntervalMultiplier;
+            if (profile.attackIntervalMultiplier > 0.01f)
+            {
+                attackAnimationSpeed = Mathf.Max(0.01f, attackAnimationSpeed / profile.attackIntervalMultiplier);
+            }
 
             if (profile.scaleMultiplier > 0.1f)
             {
@@ -2650,6 +2819,8 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
             CurrentState = EnemyState.Dead;
+            _hasActiveAttackHitbox = false;
+            if (slashVfx != null) slashVfx.StopSlash();
 
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
@@ -2682,6 +2853,8 @@ namespace Combat
 
             if (_sr != null) _sr.color = defeatColor;
 
+            SpawnArcheCurrencyDrops();
+
             Debug.Log($"<color=red><b>[ENEMY DEFEATED]</b></color> Враг повержен! {(wasCounter ? "(Контратакой!) " : "")}Возрождение через {respawnDelay:F1}с");
 
             OnAnyEnemyDied?.Invoke(this);
@@ -2691,6 +2864,24 @@ namespace Combat
                 if (_respawnRoutine != null) StopCoroutine(_respawnRoutine);
                 _respawnRoutine = StartCoroutine(RespawnRoutine(respawnDelay));
             }
+        }
+
+        private void SpawnArcheCurrencyDrops()
+        {
+            if (archeDropCount <= 0 || transform.position.y < -25f) return;
+
+            GameObject dropPrefab = archeParticlePrefab;
+            if (dropPrefab == null) return;
+
+            ArcheParticlePickup.SpawnBurst(
+                dropPrefab,
+                transform.position + Vector3.up * 0.55f,
+                archeDropCount,
+                archeHorizontalSpeedRange.x,
+                archeHorizontalSpeedRange.y,
+                archeVerticalSpeedRange.x,
+                archeVerticalSpeedRange.y
+            );
         }
 
         public void Respawn()

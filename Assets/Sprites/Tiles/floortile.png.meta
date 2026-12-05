@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 0c351ebdd7653804fab566bbd102f4a1
+guid: d1f7035a1c2788841a53fcad723f760b
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2118865300695734090
-    second: floortile_0
+      213: 4885201652772958522
+    second: floortile (2)_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -115,7 +115,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: floortile_0
+      name: floortile (2)_0
       rect:
         serializedVersion: 2
         x: 0
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a47ded6c3c8b76d10800000000000000
-      internalID: 2118865300695734090
+      spriteID: a31fea13509bbc340800000000000000
+      internalID: 4885201652772958522
       vertices: []
       indices: 
       edges: []
@@ -146,11 +146,13 @@ TextureImporter:
     indices: 
     edges: []
     weights: []
-    secondaryTextures: []
+    secondaryTextures:
+    - texture: {fileID: 2800000, guid: 8e687fcb4fc04b34baf044e05a44b3e4, type: 3}
+      name: _NormalMap
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      floortile_0: 2118865300695734090
+      floortile (2)_0: 4885201652772958522
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

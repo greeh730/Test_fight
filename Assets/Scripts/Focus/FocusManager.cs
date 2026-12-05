@@ -293,7 +293,9 @@ public class FocusManager : MonoBehaviour
             defaultCameraSizeCached = true;
         }
 
-        float targetSize = defaultCameraSize / Mathf.Max(0.1f, multiplier);
+        var camFollow = cam.GetComponent<Combat.Cameras.CameraFollow2D>();
+        float baseSize = camFollow != null ? camFollow.TargetOrthoSize : defaultCameraSize;
+        float targetSize = baseSize / Mathf.Max(0.1f, multiplier);
 
         if (duration <= 0.001f)
         {

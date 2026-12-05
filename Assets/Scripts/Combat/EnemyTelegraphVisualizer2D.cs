@@ -12,6 +12,13 @@ namespace Combat
         [SerializeField] private Color activeStrikeFillColor = new Color(1f, 0.15f, 0.15f, 0.85f); // Ярко-красный активный удар
         [SerializeField] private Color activeStrikeBorderColor = new Color(1f, 0.9f, 0.9f, 1f);
 
+        [Header("--- Visibility ---")]
+        [Tooltip("Отображать отладочные прямоугольники зоны атаки (false = отключены, используется VFX)")]
+        [SerializeField] private bool showHitboxRectangles = false;
+
+        [Tooltip("Отображать индикатор '!' над врагом во время замаха")]
+        [SerializeField] private bool showAlertIndicator = true;
+
         [Header("--- Alert Cue ---")]
         [SerializeField] private Color alertColor = new Color(1f, 0.25f, 0.2f, 1f);
 
@@ -86,47 +93,64 @@ namespace Combat
         }
 
         /// <summary>
-        /// Отображает полупрозрачный предупреждающий хитбокс замаха
+        /// Отображает предупреждающий индикатор замаха (и прямоугольник, если включено в инспекторе)
         /// </summary>
         public void ShowTelegraph(Vector2 center, Vector2 size, float pulseFactor = 1f)
         {
-            if (_hitboxObj == null) CreateHitboxObjects();
-            _hitboxObj.SetActive(true);
+            if (showHitboxRectangles)
+            {
+                if (_hitboxObj == null) CreateHitboxObjects();
+                _hitboxObj.SetActive(true);
 
-            _hitboxObj.transform.position = new Vector3(center.x, center.y, 0f);
-            _hitboxObj.transform.localScale = new Vector3(size.x, size.y, 1f);
+                _hitboxObj.transform.position = new Vector3(center.x, center.y, 0f);
+                _hitboxObj.transform.localScale = new Vector3(size.x, size.y, 1f);
 
-            Color fill = telegraphFillColor;
-            fill.a = Mathf.Lerp(0.2f, 0.45f, pulseFactor);
-            _fillRenderer.color = fill;
+                Color fill = telegraphFillColor;
+                fill.a = Mathf.Lerp(0.2f, 0.45f, pulseFactor);
+                _fillRenderer.color = fill;
 
-            Color border = telegraphBorderColor;
-            border.a = Mathf.Lerp(0.6f, 1f, pulseFactor);
-            _borderRenderer.startColor = border;
-            _borderRenderer.endColor = border;
+                Color border = telegraphBorderColor;
+                border.a = Mathf.Lerp(0.6f, 1f, pulseFactor);
+                _borderRenderer.startColor = border;
+                _borderRenderer.endColor = border;
+            }
+            else if (_hitboxObj != null)
+            {
+                _hitboxObj.SetActive(false);
+            }
 
             if (_alertObj != null)
             {
-                _alertObj.SetActive(true);
-                float scale = Mathf.Lerp(1.0f, 1.35f, pulseFactor);
-                _alertObj.transform.localScale = new Vector3(scale, scale, 1f);
+                _alertObj.SetActive(showAlertIndicator);
+                if (showAlertIndicator)
+                {
+                    float scale = Mathf.Lerp(1.0f, 1.35f, pulseFactor);
+                    _alertObj.transform.localScale = new Vector3(scale, scale, 1f);
+                }
             }
         }
 
         /// <summary>
-        /// Отображает активный хитбокс удара
+        /// Отображает активный хитбокс удара (только если включен showHitboxRectangles)
         /// </summary>
         public void ShowActiveStrike(Vector2 center, Vector2 size)
         {
-            if (_hitboxObj == null) CreateHitboxObjects();
-            _hitboxObj.SetActive(true);
+            if (showHitboxRectangles)
+            {
+                if (_hitboxObj == null) CreateHitboxObjects();
+                _hitboxObj.SetActive(true);
 
-            _hitboxObj.transform.position = new Vector3(center.x, center.y, 0f);
-            _hitboxObj.transform.localScale = new Vector3(size.x, size.y, 1f);
+                _hitboxObj.transform.position = new Vector3(center.x, center.y, 0f);
+                _hitboxObj.transform.localScale = new Vector3(size.x, size.y, 1f);
 
-            _fillRenderer.color = activeStrikeFillColor;
-            _borderRenderer.startColor = activeStrikeBorderColor;
-            _borderRenderer.endColor = activeStrikeBorderColor;
+                _fillRenderer.color = activeStrikeFillColor;
+                _borderRenderer.startColor = activeStrikeBorderColor;
+                _borderRenderer.endColor = activeStrikeBorderColor;
+            }
+            else if (_hitboxObj != null)
+            {
+                _hitboxObj.SetActive(false);
+            }
 
             if (_alertObj != null) _alertObj.SetActive(false);
         }

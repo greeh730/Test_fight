@@ -38,6 +38,9 @@ namespace Fencing
         [Tooltip("Ссылка на UI колеса фехтования")]
         [SerializeField] private FencingWheelUI wheelUI;
 
+        [Tooltip("Ссылка на игрока (для проверки состояния атаки)")]
+        [SerializeField] private FencingPlayer fencingPlayer;
+
         [Tooltip("Множитель чувствительности мыши при затяжке (1.0 = 1:1 по смещению)")]
         [SerializeField] private float mouseSensitivity = 1.0f;
 
@@ -86,6 +89,15 @@ namespace Fencing
 #endif
             }
 
+            if (fencingPlayer == null)
+            {
+#if UNITY_6000_0_OR_NEWER
+                fencingPlayer = GetComponentInParent<FencingPlayer>() ?? FindAnyObjectByType<FencingPlayer>();
+#else
+                fencingPlayer = GetComponentInParent<FencingPlayer>() ?? FindObjectOfType<FencingPlayer>();
+#endif
+            }
+
             mainCamera = Camera.main;
             localPosition = transform.localPosition;
 
@@ -104,8 +116,9 @@ namespace Fencing
             float dt = Time.deltaTime;
             if (dt > 0.05f) dt = 0.05f;
 
-            // Блокировка управления шариком при открытой панели настроек или в режиме фокуса
-            if (wheel.IsPanelOpen || (FocusManager.Instance != null && FocusManager.Instance.isFocusActive))
+            // Блокировка управления шариком при открытой панели настроек, в режиме фокуса или во время выполнения удара
+            bool isAttackLocked = (fencingPlayer != null && fencingPlayer.IsAttacking);
+            if (wheel.IsPanelOpen || (FocusManager.Instance != null && FocusManager.Instance.isFocusActive) || isAttackLocked)
             {
                 isHeld = false;
             }

@@ -60,8 +60,8 @@ namespace Combat.Player
         [SerializeField] private float maxFallSpeed = 22f;
 
         [Header("--- Double Jump & Apex Hang (Пик прыжка) ---")]
-        [Tooltip("Максимальное количество прыжков в воздухе (1 = двойной прыжок)")]
-        [SerializeField] private int maxAirJumps = 1;
+        [Tooltip("Максимальное количество прыжков в воздухе (0 = отключено, 1 = двойной прыжок)")]
+        [SerializeField] private int maxAirJumps = 0;
 
         [Tooltip("Множитель силы прыжка в воздухе")]
         [SerializeField] private float airJumpForceMultiplier = 0.92f;
@@ -92,7 +92,7 @@ namespace Combat.Player
 
         [Header("--- Dash / Mobility (Двойной тап A/D или Shift) ---")]
         [Tooltip("Включить механику рывка (Dash)")]
-        [SerializeField] private bool enableDash = true;
+        [SerializeField] private bool enableDash = false;
 
         [Tooltip("Скорость рывка")]
         [SerializeField] private float dashSpeed = 19.5f;
@@ -230,6 +230,27 @@ namespace Combat.Player
         private float _rootTimer = 0f;
         public bool IsRooted => _rootTimer > 0f;
 
+        private PlayerAnimationController2D _animController;
+        private float _attackLockTimer = 0f;
+        public bool IsAttackLocked => _attackLockTimer > 0f || (_animController != null && _animController.IsAttacking);
+
+        /// <summary>
+        /// Блокировка управления персонажем на время выполнения удара.
+        /// </summary>
+        public void ApplyAttackLock(float duration)
+        {
+            _attackLockTimer = Mathf.Max(_attackLockTimer, duration);
+            if (_isDashing)
+            {
+                _isDashing = false;
+                if (_rb != null) _rb.gravityScale = baseGravityScale;
+            }
+            if (_rb != null && IsGrounded)
+            {
+                _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
+            }
+        }
+
         /// <summary>
         /// Наложение эффекта обездвиживания (капкан, путы). Игрок не может ходить, прыгать и делать дэш, но может атаковать и парировать!
         /// </summary>
@@ -274,6 +295,10 @@ namespace Combat.Player
         [Header("--- Face / Head Orientation ---")]
         [Tooltip("Трансформ лица (дочерний объект Face)")]
         [SerializeField] private Transform faceTransform;
+        [Tooltip("Персонаж смотрит в сторону курсора мыши")]
+        [SerializeField] private bool faceMouseCursor = true;
+        [Tooltip("Горизонтальная мёртвая зона вокруг центра персонажа при слежении взгляда за курсором")]
+        [SerializeField] private float faceCursorDeadzone = 0.08f;
 
         private Vector3 _faceBaseLocalPos = new Vector3(0.16f, 0.14f, 0f);
         private Vector3 _faceBaseLocalScale = new Vector3(0.45f, 0.26f, 1f);
@@ -281,6 +306,7 @@ namespace Combat.Player
         private PlayerStamina2D _stamina;
 
         public float CurrentFacing => _currentFacing;
+        public bool FaceMouseCursor { get => faceMouseCursor; set => faceMouseCursor = value; }
 
         public void SetFacing(float direction)
         {
@@ -320,6 +346,7 @@ namespace Combat.Player
             }
 
             _stamina = GetComponent<PlayerStamina2D>();
+            _animController = GetComponent<PlayerAnimationController2D>();
 
             _groundFilter = new ContactFilter2D();
             _groundFilter.useTriggers = false;
@@ -405,7 +432,7 @@ namespace Combat.Player
 
         private void GatherInput()
         {
-            if (IsHitstunned)
+            if (IsHitstunned || IsAttackLocked)
             {
                 _horizontalInput = 0f;
                 _jumpHeld = false;
@@ -413,6 +440,7 @@ namespace Combat.Player
                 _sprintHeld = false;
                 _isSprinting = false;
                 _wasSprintingWhenJumped = false;
+                _jumpBufferTimer = 0f;
                 return;
             }
 
@@ -583,7 +611,7 @@ namespace Combat.Player
         private bool CanDash()
         {
             if (!enableDash) return false;
-            if (IsRooted) return false;
+            if (IsRooted || IsAttackLocked) return false;
             if (_isDashing) return false;
             if (_dashCooldownTimer > 0f) return false;
             if (!IsGrounded && _airDashesLeft <= 0) return false;
@@ -593,6 +621,7 @@ namespace Combat.Player
 
         private void StartDash(float direction)
         {
+            if (!enableDash) return;
             if (_stamina != null)
             {
                 _stamina.ConsumeForAction("Dash", dashStaminaCost);
@@ -649,6 +678,12 @@ namespace Combat.Player
             if (_rootTimer > 0f)
             {
                 _rootTimer -= Time.deltaTime;
+            }
+
+            // Attack Lock Timer
+            if (_attackLockTimer > 0f)
+            {
+                _attackLockTimer -= Time.deltaTime;
             }
 
             // Coyote Timer: доступен только когда игрок твердо стоит на земле и не совершает активный прыжок
@@ -1007,7 +1042,7 @@ namespace Combat.Player
                     // Обычный прыжок с земли или с края
                     ExecuteJump();
                 }
-                else if (_airJumpsLeft > 0)
+                else if (maxAirJumps > 0 && _airJumpsLeft > 0)
                 {
                     // Двойной прыжок в воздухе
                     ExecuteAirJump();
@@ -1079,6 +1114,7 @@ namespace Combat.Player
 
         private void ExecuteAirJump()
         {
+            if (maxAirJumps <= 0 || _airJumpsLeft <= 0) return;
             _airJumpsLeft--;
             _wasSprintingWhenJumped = _wasSprintingWhenJumped || _sprintHeld;
             _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce * airJumpForceMultiplier);
@@ -1107,8 +1143,24 @@ namespace Combat.Player
 
         private void UpdateVisuals()
         {
-            // 1. Поворот персонажа и лица по направлению движения
-            if (_isDashing)
+            // 1. Поворот персонажа и лица: по курсору мыши (если включено) или по движению
+            bool canOrientToCursor = faceMouseCursor &&
+                                     !IsAttackLocked &&
+                                     !IsHitstunned &&
+                                     Time.timeScale > 0.001f &&
+                                     !Combat.UI.PauseMenuController.IsGamePaused &&
+                                     !Combat.UI.CombatSettingsUI.IsAnyOpen &&
+                                     (Combat.Dialogue.DialogueManager.Instance == null || !Combat.Dialogue.DialogueManager.Instance.IsDialogueActive);
+
+            if (canOrientToCursor && TryGetCursorWorldX(out float cursorWorldX))
+            {
+                float dx = cursorWorldX - transform.position.x;
+                if (Mathf.Abs(dx) > faceCursorDeadzone)
+                {
+                    SetFacing(dx);
+                }
+            }
+            else if (_isDashing)
             {
                 SetFacing(_dashDirection);
             }
@@ -1123,6 +1175,21 @@ namespace Combat.Player
                 _targetScale = Vector3.Lerp(_targetScale, _baseScale, Time.deltaTime * squashStretchSpeed);
                 transform.localScale = _targetScale;
             }
+        }
+
+        private bool TryGetCursorWorldX(out float worldX)
+        {
+            worldX = transform.position.x;
+            Camera cam = Camera.main;
+            if (cam == null || !Combat.Cameras.CameraFollow2D.TryGetMouseScreenPosition(out Vector2 mouseScreen))
+            {
+                return false;
+            }
+
+            float depth = Mathf.Abs(cam.transform.position.z - transform.position.z);
+            Vector3 worldPos = cam.ScreenToWorldPoint(new Vector3(mouseScreen.x, mouseScreen.y, depth));
+            worldX = worldPos.x;
+            return true;
         }
 
         private void OnDrawGizmosSelected()

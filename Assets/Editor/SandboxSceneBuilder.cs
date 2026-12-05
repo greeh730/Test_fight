@@ -51,10 +51,9 @@ namespace TestFight.Editor
             light2D.color = new Color(0.82f, 0.90f, 1.0f, 1f);
             light2D.intensity = 0.85f;
 
-            // Точечные неоновые источники света над зонами
-            CreatePointLight("Light_DummyZone", new Vector3(-8f, 3.2f, 0f), new Color(0.4f, 0.9f, 1.0f), 2.2f, 7f, rootLights.transform);
-            CreatePointLight("Light_CenterArena", new Vector3(0f, 6.0f, 0f), new Color(1.0f, 0.75f, 0.3f), 2.8f, 9f, rootLights.transform);
-            CreatePointLight("Light_PropsZone", new Vector3(13f, 3.2f, 0f), new Color(1.0f, 0.35f, 0.2f), 2.2f, 7f, rootLights.transform);
+            // Точечные неоновые источники света
+            CreatePointLight("Light_CenterArena", new Vector3(0f, 6.0f, 0f), new Color(1.0f, 0.75f, 0.3f), 2.8f, 10f, rootLights.transform);
+            CreatePointLight("Light_DummyZone", new Vector3(3.5f, 3.2f, 0f), new Color(0.4f, 0.9f, 1.0f), 2.2f, 8f, rootLights.transform);
 
             // 4. Main Camera
             var camObj = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener), typeof(UniversalAdditionalCameraData), typeof(CameraFollow2D));
@@ -65,13 +64,18 @@ namespace TestFight.Editor
             cam.orthographicSize = 6.8f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.06f, 0.08f, 0.12f, 1.0f);
-            camObj.transform.position = new Vector3(-12f, 2.5f, -10f);
+            camObj.transform.position = new Vector3(0f, 2.5f, -10f);
 
             var camFollow = camObj.GetComponent<CameraFollow2D>();
             camFollow.DeadzoneSize = new Vector2(0.6f, 0.4f);
             camFollow.Offset = new Vector2(0f, 1.0f);
             camFollow.SmoothTimeX = 0.12f;
             camFollow.SmoothTimeY = 0.15f;
+            camFollow.EnableZoom = true;
+            camFollow.MinOrthoSize = 3.0f;
+            camFollow.MaxOrthoSize = 14.0f;
+            camFollow.ZoomStep = 0.8f;
+            camFollow.ZoomSmoothTime = 0.12f;
 
             // 5. Загрузка префабов
             var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/Player.prefab");
@@ -110,74 +114,25 @@ namespace TestFight.Editor
             CreateBox("Wall_Right", new Vector3(19f, 6.0f, 0f), new Vector3(1.5f, 14f, 1f), wallColor, squareSprite, rootEnv.transform, false);
             CreateBox("Ceiling", new Vector3(0f, 13.5f, 0f), new Vector3(38f, 1.0f, 1f), wallColor, squareSprite, rootEnv.transform, false);
 
-            // Платформы с One-Way Effector (чтобы можно было прыгать снизу и спускаться)
-            var platsRoot = new GameObject("Arena_Platforms");
-            platsRoot.transform.SetParent(rootEnv.transform);
-
-            CreatePlatform("Platform_Left_Low", new Vector3(-8f, 2.3f, 0f), new Vector3(6.5f, 0.35f, 1f), platformColor, squareSprite, platsRoot.transform);
-            CreatePlatform("Platform_Center_High", new Vector3(0f, 5.0f, 0f), new Vector3(7.5f, 0.35f, 1f), platformColor, squareSprite, platsRoot.transform);
-            CreatePlatform("Platform_Right_Mid", new Vector3(8.5f, 3.0f, 0f), new Vector3(6.5f, 0.35f, 1f), platformColor, squareSprite, platsRoot.transform);
-
-            // Зонные текстовые таблички в пространстве мира
-            CreateWorldLabel("Label_Dummy", "МАНЕКЕН & DPS", new Vector3(-8f, 4.0f, 0f), new Color(0.3f, 0.85f, 1.0f), rootEnv.transform);
-            CreateWorldLabel("Label_Arena", "БОЕВОЙ РИНГ", new Vector3(0f, 6.8f, 0f), new Color(1.0f, 0.8f, 0.3f), rootEnv.transform);
-            CreateWorldLabel("Label_Props", "МАГИЯ & ФИЗИКА", new Vector3(13.5f, 4.0f, 0f), new Color(1.0f, 0.4f, 0.25f), rootEnv.transform);
-
-            // 7. Размещение сущностей
-            // Игрок
+            // 7. Размещение сущностей (только игрок и тренировочный манекен)
+            // Игрок по центру арены
             GameObject playerObj = null;
             if (playerPrefab != null)
             {
                 playerObj = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
                 playerObj.name = "Player";
-                playerObj.transform.position = new Vector3(-12f, 0.5f, 0f);
+                playerObj.transform.position = new Vector3(0f, 0.5f, 0f);
                 playerObj.transform.SetParent(rootEntities.transform);
                 camFollow.Target = playerObj.transform;
             }
 
-            // Манекен в левой зоне
+            // Манекен перед игроком
             if (dummyPrefab != null)
             {
                 var dummyObj = (GameObject)PrefabUtility.InstantiatePrefab(dummyPrefab, scene);
                 dummyObj.name = "CombatDummy";
-                dummyObj.transform.position = new Vector3(-8f, 0.5f, 0f);
+                dummyObj.transform.position = new Vector3(3.5f, 0.5f, 0f);
                 dummyObj.transform.SetParent(rootEntities.transform);
-            }
-
-            // Начальный боец в центре ринга
-            if (enemyPrefab != null)
-            {
-                var enemyObj = (GameObject)PrefabUtility.InstantiatePrefab(enemyPrefab, scene);
-                enemyObj.name = "Enemy_Fighter_Initial";
-                enemyObj.transform.position = new Vector3(5f, 0.5f, 0f);
-                enemyObj.transform.SetParent(rootEntities.transform);
-            }
-
-            // Разрушаемые бочки и зелье в правой зоне
-            if (barrelPrefab != null)
-            {
-                var b1 = (GameObject)PrefabUtility.InstantiatePrefab(barrelPrefab, scene);
-                b1.name = "DestructibleBarrel_1";
-                b1.transform.position = new Vector3(12.5f, 0.55f, 0f);
-                b1.transform.SetParent(rootEntities.transform);
-
-                var b2 = (GameObject)PrefabUtility.InstantiatePrefab(barrelPrefab, scene);
-                b2.name = "DestructibleBarrel_2";
-                b2.transform.position = new Vector3(14.0f, 0.55f, 0f);
-                b2.transform.SetParent(rootEntities.transform);
-
-                var b3 = (GameObject)PrefabUtility.InstantiatePrefab(barrelPrefab, scene);
-                b3.name = "DestructibleBarrel_3";
-                b3.transform.position = new Vector3(13.25f, 1.65f, 0f);
-                b3.transform.SetParent(rootEntities.transform);
-            }
-
-            if (potionPrefab != null)
-            {
-                var pot = (GameObject)PrefabUtility.InstantiatePrefab(potionPrefab, scene);
-                pot.name = "HealingPotion";
-                pot.transform.position = new Vector3(15.5f, 0.5f, 0f);
-                pot.transform.SetParent(rootEntities.transform);
             }
 
             // 8. Размещение Canvas
@@ -254,19 +209,19 @@ namespace TestFight.Editor
             var directorObj = new GameObject("[SYSTEM] ArenaDirector2D", typeof(ArenaDirector2D));
             directorObj.transform.SetParent(rootManagers.transform);
 
-            // 10. Точки спавна для песочницы
+            // 10. Точки спавна для песочницы (для спавн-меню)
             var spawnsRoot = new GameObject("--- SPANW POINTS ---");
             spawnsRoot.transform.SetParent(rootEnv.transform);
             var dummySpawnPt = new GameObject("Spawn_Dummy").transform;
-            dummySpawnPt.position = new Vector3(-8f, 0.5f, 0f);
+            dummySpawnPt.position = new Vector3(3.5f, 0.5f, 0f);
             dummySpawnPt.SetParent(spawnsRoot.transform);
 
             var enemySpawnPt = new GameObject("Spawn_Enemy").transform;
-            enemySpawnPt.position = new Vector3(4.5f, 0.5f, 0f);
+            enemySpawnPt.position = new Vector3(5.5f, 0.5f, 0f);
             enemySpawnPt.SetParent(spawnsRoot.transform);
 
             var barrelSpawnPt = new GameObject("Spawn_Barrels").transform;
-            barrelSpawnPt.position = new Vector3(13f, 0.55f, 0f);
+            barrelSpawnPt.position = new Vector3(8.5f, 0.55f, 0f);
             barrelSpawnPt.SetParent(spawnsRoot.transform);
 
             // 11. [SandboxDirector] — супервайзер полигона

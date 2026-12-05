@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using Combat;
+using Combat.Settings;
 using Combat.UI;
 
 namespace Combat.Player
@@ -63,6 +64,14 @@ namespace Combat.Player
         public bool CanDie { get => canDie; set => canDie = value; }
         public bool IsDead { get; private set; }
 
+        private bool IsImmortalityActive()
+        {
+            if (!canDie) return true;
+            return CombatSettingsManager.Instance != null &&
+                   CombatSettingsManager.Instance.CurrentSettings != null &&
+                   CombatSettingsManager.Instance.CurrentSettings.immortalOneHp;
+        }
+
         public void SetInvulnerable(bool invulnerable)
         {
             _isInvulnerable = invulnerable;
@@ -84,17 +93,24 @@ namespace Combat.Player
 
             currentHealth = maxHealth;
 
-            if (PlayerHealthBarUI.Instance == null)
+            if (BloodVignetteUI.Instance == null)
             {
-                PlayerHealthBarUI.EnsureExists();
+                BloodVignetteUI.EnsureExists();
             }
         }
 
         private void Start()
         {
-            if (PlayerHealthBarUI.Instance == null)
+            if (CombatSettingsManager.Instance != null &&
+                CombatSettingsManager.Instance.CurrentSettings != null &&
+                CombatSettingsManager.Instance.CurrentSettings.immortalOneHp)
             {
-                PlayerHealthBarUI.EnsureExists();
+                canDie = false;
+            }
+
+            if (BloodVignetteUI.Instance == null)
+            {
+                BloodVignetteUI.EnsureExists();
             }
         }
 
@@ -143,8 +159,9 @@ namespace Combat.Player
 
             float damage = attack != null ? attack.damage : 15f;
             Vector2 effectiveKnockbackDir = knockbackDirection;
+            bool immortal = IsImmortalityActive();
 
-            if (!canDie)
+            if (immortal)
             {
                 // Режим бессмертия: HP не опускается ниже 1
                 currentHealth = Mathf.Max(1f, currentHealth - damage);
@@ -176,7 +193,7 @@ namespace Combat.Player
 
             Debug.Log($"[PLAYER HIT!] Получен урон: {damage:F0} HP. Текущее HP: {currentHealth:F0}/{maxHealth:F0}");
 
-            if (canDie && currentHealth <= 0f && !IsDead)
+            if (!immortal && currentHealth <= 0f && !IsDead)
             {
                 Die();
             }
@@ -189,7 +206,8 @@ namespace Combat.Player
         {
             if (_isInvulnerable || IsDead) return;
 
-            if (!canDie)
+            bool immortal = IsImmortalityActive();
+            if (immortal)
             {
                 currentHealth = Mathf.Max(1f, currentHealth - damage);
             }
@@ -206,7 +224,7 @@ namespace Combat.Player
 
             Debug.Log($"[PLAYER HIT!] Получен периодический урон горения: {damage:F0} HP. Текущее HP: {currentHealth:F0}/{maxHealth:F0}");
 
-            if (canDie && currentHealth <= 0f && !IsDead)
+            if (!immortal && currentHealth <= 0f && !IsDead)
             {
                 Die();
             }

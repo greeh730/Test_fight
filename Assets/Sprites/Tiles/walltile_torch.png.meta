@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 247d4d09f13975d4c99f12fc5512d6e4
+guid: 2509f18b80cda304f83e9429c4196ea9
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -7655501100060382876
-    second: walltile_torch_0
+      213: -6961849177415039979
+    second: walltile_torch (2)_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -115,7 +115,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: walltile_torch_0
+      name: walltile_torch (2)_0
       rect:
         serializedVersion: 2
         x: 0
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 469e9416f4232c590800000000000000
-      internalID: -7655501100060382876
+      spriteID: 514c4500f0b826f90800000000000000
+      internalID: -6961849177415039979
       vertices: []
       indices: 
       edges: []
@@ -146,11 +146,13 @@ TextureImporter:
     indices: 
     edges: []
     weights: []
-    secondaryTextures: []
+    secondaryTextures:
+    - texture: {fileID: 2800000, guid: a18e20c9a28745d418983e785b9e6135, type: 3}
+      name: _NormalMap
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      walltile_torch_0: -7655501100060382876
+      walltile_torch (2)_0: -6961849177415039979
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

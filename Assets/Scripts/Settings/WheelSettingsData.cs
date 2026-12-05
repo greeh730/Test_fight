@@ -36,6 +36,8 @@ namespace Combat.Settings
     {
         [Header("--- Combat & Hitboxes ---")]
         public bool showHitboxes = true;
+        [Tooltip("Бессмертие игрока: урон не опускает здоровье ниже 1 HP")]
+        public bool immortalOneHp = false;
 
         [Header("--- Audio & Volume ---")]
         public float masterVolume = 1.0f;          // 0.0 - 1.0

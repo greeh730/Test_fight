@@ -52,6 +52,7 @@ MonoBehaviour:
   showWorldOrb: 0
   wheel: {fileID: 6693219872543954894}
   wheelUI: {fileID: 0}
+  fencingPlayer: {fileID: 0}
   mouseSensitivity: 1
   localPosition: {x: 0, y: 0}
   velocity: {x: 0, y: 0}
@@ -221,7 +222,7 @@ MonoBehaviour:
   coyoteTime: 0.12
   jumpBufferTime: 0.12
   maxFallSpeed: 22
-  maxAirJumps: 1
+  maxAirJumps: 0
   airJumpForceMultiplier: 0.92
   jumpStaminaPercent: 10
   separateAirJumpStamina: 0
@@ -230,7 +231,7 @@ MonoBehaviour:
   apexVelocityThreshold: 2.6
   apexGravityMultiplier: 0.35
   apexSpeedMultiplier: 1.15
-  enableDash: 1
+  enableDash: 0
   dashSpeed: 19.5
   dashDuration: 0.16
   dashCooldown: 0.5
@@ -400,11 +401,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 48e4ba3ea06d48d41a2fe9b7d260afef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Combat.Player.PlayerAnimationController2D
-  animator: {fileID: 0}
+  animator: {fileID: 8585465651835709706}
   animatorControllerAsset: {fileID: 9100000, guid: bd73ca833eb0d6942a8b3b8580ed172d, type: 2}
+  attackDuration: 1
   damageDuration: 0.35
-  playerController: {fileID: 0}
-  playerHealth: {fileID: 0}
+  globalAnimationSpeed: 1
+  idleAnimationSpeed: 1
+  walkAnimationSpeed: 1
+  runAnimationSpeed: 1
+  jumpAnimationSpeed: 1
+  damageAnimationSpeed: 1
+  midAttackAnimationSpeed: 4
+  highAttackAnimationSpeed: 1
+  lowAttackAnimationSpeed: 1
+  playerController: {fileID: 6189675772627251683}
+  playerHealth: {fileID: 1313408006889401649}
   faceTransform: {fileID: 0}
 --- !u!114 &8980291291796893412
 MonoBehaviour:
@@ -420,6 +431,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fencing.FencingPlayer
   fencingWheel: {fileID: 6693219872543954894}
   swordHitbox: {fileID: 7255155250421850136}
+  attackDuration: 1
 --- !u!114 &3162486556626929011
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -643,7 +655,8 @@ Transform:
   m_LocalPosition: {x: 0, y: -0.59, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 7310474025004126207}
   m_Father: {fileID: 5037072834114748338}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &4338779118051241458
@@ -721,6 +734,9 @@ MonoBehaviour:
   bodyHeight: 0
   legsHeight: -0.6
   boxSize: {x: 1.5, y: 0.38}
+  slashVfx: {fileID: 4362172950023194102}
+  showDebugMesh: 0
+  slashDelay: 0
   duration: 0.18
   slashColor: {r: 0.2, g: 0.85, b: 1, a: 0.85}
   damage: 25
@@ -918,6 +934,122 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1 &4115735676821230655
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7310474025004126207}
+  - component: {fileID: 7061131158134978636}
+  - component: {fileID: 4362172950023194102}
+  m_Layer: 0
+  m_Name: SwordSlashVFX
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7310474025004126207
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4115735676821230655}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1479583488858498147}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &7061131158134978636
+SpriteRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4115735676821230655}
+  m_Enabled: 0
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 25
+  m_MaskInteraction: 0
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 1, y: 1}
+  m_AdaptiveModeThreshold: 0.5
+  m_SpriteTileMode: 0
+  m_WasSpriteAssigned: 0
+  m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
+--- !u!114 &4362172950023194102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4115735676821230655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 394c703a1d19a8e46bb5c8de55439cd1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fencing.SwordSlashVFX
+  slashFrames:
+  - {fileID: 21300000, guid: c8e2c706600b4ed478934e544b56bedd, type: 3}
+  - {fileID: 21300000, guid: 797f0f7c771660e4d8ee9032dbaa52d3, type: 3}
+  - {fileID: 21300000, guid: c148c19540f569d42bd369215a9afffb, type: 3}
+  - {fileID: 21300000, guid: 6eeb217fc3ce1cb4c99b702b07aec3ef, type: 3}
+  - {fileID: 21300000, guid: 18884f853f66cdd4eb0eb7f733add5b3, type: 3}
+  frameDuration: 0.038
+  slashColor: {r: 1, g: 1, b: 1, a: 1}
+  baseScale: {x: 1.15, y: 1.15, z: 1}
+  tiltAngle: 0
+  sortingOrder: 25
 --- !u!1 &6392760564421370007
 GameObject:
   m_ObjectHideFlags: 0
@@ -969,9 +1101,9 @@ MonoBehaviour:
     rid: -2
   m_SelectionSources:
     rid: 7293967265896071372
-  m_FalloffIntensity: 0.55
-  m_Color: {r: 1, g: 0.96, b: 0.88, a: 1}
-  m_Intensity: 1.85
+  m_FalloffIntensity: 0.6
+  m_Color: {r: 1, g: 0.84, b: 0.28, a: 1}
+  m_Intensity: 1.15
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000i
@@ -997,8 +1129,8 @@ MonoBehaviour:
     m_Extent: {x: 0, y: 0, z: 0}
   m_PointLightInnerAngle: 360
   m_PointLightOuterAngle: 360
-  m_PointLightInnerRadius: 1.2
-  m_PointLightOuterRadius: 8.5
+  m_PointLightInnerRadius: 0.75
+  m_PointLightOuterRadius: 6
   m_ShapeLightParametricSides: 5
   m_ShapeLightParametricAngleOffset: 0
   m_ShapeLightParametricRadius: 1

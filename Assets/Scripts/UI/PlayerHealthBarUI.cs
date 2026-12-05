@@ -81,15 +81,13 @@ namespace Combat.UI
                 return;
             }
 
-            EnsureUIHierarchy();
-            FindPlayerHealth();
+            HideTopLeftHealthBar();
+            BloodVignetteUI.EnsureExists(GetComponentInParent<Canvas>());
         }
 
         private void OnEnable()
         {
-            FindPlayerHealth();
-            SubscribeEvents();
-            RefreshDisplay(instant: true);
+            HideTopLeftHealthBar();
         }
 
         private void OnDisable()
@@ -99,8 +97,27 @@ namespace Combat.UI
 
         private void Start()
         {
-            FindPlayerHealth();
-            RefreshDisplay(instant: true);
+            HideTopLeftHealthBar();
+        }
+
+        private void HideTopLeftHealthBar()
+        {
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                transform.GetChild(i).gameObject.SetActive(false);
+            }
+
+            var panelImage = GetComponent<Image>();
+            if (panelImage != null) panelImage.enabled = false;
+            var panelOutline = GetComponent<Outline>();
+            if (panelOutline != null) panelOutline.enabled = false;
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 0f;
+                canvasGroup.interactable = false;
+                canvasGroup.blocksRaycasts = false;
+            }
+            gameObject.SetActive(false);
         }
 
         private void FindPlayerHealth()
@@ -256,6 +273,11 @@ namespace Combat.UI
 
         public void RefreshDisplay(bool instant = false)
         {
+            if (BloodVignetteUI.Instance != null)
+            {
+                BloodVignetteUI.Instance.RefreshFromHealth(instant);
+            }
+
             if (playerHealth == null) return;
 
             float cur = playerHealth.CurrentHealth;
@@ -500,42 +522,13 @@ namespace Combat.UI
         }
 
         /// <summary>
-        /// Создает и настраивает компонент в переданном или найденном Canvas
+        /// Сохранено для обратной совместимости: верхняя левая полоска здоровья отключена,
+        /// вместо неё инициализируется кровавая виньетка BloodVignetteUI.
         /// </summary>
         public static PlayerHealthBarUI EnsureExists(Canvas targetCanvas = null)
         {
-            if (_instance != null) return _instance;
-
-            if (targetCanvas == null)
-            {
-                targetCanvas = FindAnyObjectByType<Canvas>();
-            }
-
-            if (targetCanvas == null)
-            {
-                var cGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-                targetCanvas = cGo.GetComponent<Canvas>();
-                targetCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            }
-
-            var existing = targetCanvas.transform.Find("PlayerHealthBar");
-            GameObject go;
-            if (existing != null)
-            {
-                go = existing.gameObject;
-            }
-            else
-            {
-                go = new GameObject("PlayerHealthBar");
-                go.transform.SetParent(targetCanvas.transform, false);
-            }
-
-            var ui = go.GetComponent<PlayerHealthBarUI>();
-            if (ui == null) ui = go.AddComponent<PlayerHealthBarUI>();
-            ui.EnsureUIHierarchy();
-            ui.RefreshDisplay(instant: true);
-            _instance = ui;
-            return ui;
+            BloodVignetteUI.EnsureExists(targetCanvas);
+            return _instance;
         }
     }
 }
