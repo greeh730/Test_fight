@@ -7,12 +7,14 @@ namespace Magic
 {
     /// <summary>
     /// Универсальный интерфейс заклинания магии.
-    /// Позволяет подключать любые заклинания (Огонь, Лёд, Молния и др.)
-    /// со своими уникальными цветами обводки, стрелок, иконками и поведением.
+    /// Позволяет подключать любые заклинания с их категорией, комбинацией клавиш (Q/E/R),
+    /// цветами оформления, иконкой и поведением.
     /// </summary>
     public interface IMagicSpell
     {
         string SpellName { get; }
+        MagicCategory Category { get; }
+        IReadOnlyList<MagicRuneKey> ComboSequence { get; }
         Sprite SpellIcon { get; }
         Color BorderColor { get; }
         Color ArrowColor { get; }

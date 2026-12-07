@@ -133,9 +133,11 @@ namespace Magic
         protected virtual void Awake()
         {
             spellName = "Огонь";
-            borderColor = new Color(1.0f, 0.42f, 0.05f, 1f);
-            arrowColor = new Color(1.0f, 0.68f, 0.15f, 1f);
-            fillColor = new Color(0.04f, 0.02f, 0.01f, 0.96f);
+            category = MagicCategory.Damage;
+            comboSequence = new MagicRuneKey[] { MagicRuneKey.Q, MagicRuneKey.R };
+            borderColor = MagicCategoryUtility.GetCardBorderColor(MagicCategory.Damage);
+            arrowColor = MagicCategoryUtility.GetCardAccentColor(MagicCategory.Damage);
+            fillColor = MagicCategoryUtility.GetCardFillColor(MagicCategory.Damage);
 
             EnsureFireIcon();
         }
@@ -343,6 +345,11 @@ namespace Magic
         protected override void OnValidate()
         {
             base.OnValidate();
+            category = MagicCategory.Damage;
+            if (comboSequence == null || comboSequence.Length == 0)
+            {
+                comboSequence = new MagicRuneKey[] { MagicRuneKey.Q, MagicRuneKey.R };
+            }
             EnsureFireIcon();
         }
     }

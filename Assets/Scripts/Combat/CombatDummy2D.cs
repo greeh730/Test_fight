@@ -73,6 +73,7 @@ namespace Combat
         public AirJuggleReceiver2D AirJuggle => _airJuggle;
 
         public static event Action<CombatDummy2D, AttackConfig> OnAnyDummyHit;
+        public static event Action<CombatDummy2D> OnAnyDummyBroken;
         public event Action<AttackConfig> OnDummyHit;
 
         private AirJuggleReceiver2D _airJuggle;
@@ -256,6 +257,10 @@ namespace Combat
             }
             _lastHitTime = Time.time;
 
+            Vector2 preVel = _rb != null ? _rb.linearVelocity : Vector2.zero;
+            bool wasAirborne = _airJuggle != null && _airJuggle.IsAirborne;
+            Vector2 appliedImpulse = Vector2.zero;
+
             // 1. Проверяем лаунчер (подкидывание в воздух) или джаггл в воздухе
             bool isLauncher = attack != null && (attack.isLauncher || attack.knockbackForce.y >= 9f);
             if (isLauncher && _airJuggle != null)
@@ -276,6 +281,7 @@ namespace Combat
                     knockbackDirection.x * attack.knockbackForce.x,
                     attack.knockbackForce.y
                 );
+                appliedImpulse = force;
                 _rb.linearVelocity = Vector2.zero; // сброс старой инерции для четкого удара
                 _rb.AddForce(force, ForceMode2D.Impulse);
             }
@@ -298,7 +304,51 @@ namespace Combat
 
             Debug.Log($"<color=orange><b>[DUMMY HIT!]</b></color> Атака: <b>{attack?.attackName}</b> | Зона: <b><color=#{ColorUtility.ToHtmlStringRGB(zoneColor)}>{hitZone}</color></b> | Урон: <b>{damage:F0}</b> | HP: <b>{currentHealth:F0}/{maxHealth}</b>");
 
+            Vector2 postVel = _rb != null ? _rb.linearVelocity : Vector2.zero;
+            bool nowLaunched = !wasAirborne && _airJuggle != null && _airJuggle.IsAirborne;
+            Magic.SoulLinkTether.PropagateHit(this, attack, hitZone, knockbackDirection, preVel, postVel, nowLaunched, appliedImpulse);
+
             // Проверка гибели/разрушения
+            if (canDie && currentHealth <= 0f && !IsDead)
+            {
+                Die(knockbackDirection);
+            }
+        }
+
+        public void TakeDirectDamage(float damage, Vector2 knockbackDirection = default)
+        {
+            if (IsDead)
+            {
+                if (!canDie) Respawn();
+                else return;
+            }
+
+            float finalDmg = damage * _vulnerabilityMultiplier;
+            if (!canDie)
+            {
+                currentHealth = Mathf.Max(1f, currentHealth - finalDmg);
+            }
+            else
+            {
+                currentHealth = Mathf.Max(0f, currentHealth - finalDmg);
+            }
+            _lastHitTime = Time.time;
+
+            if (knockbackDirection != default && _rb != null && canDie)
+            {
+                _rb.linearVelocity = knockbackDirection;
+            }
+
+            if (_flashRoutine != null) StopCoroutine(_flashRoutine);
+            _flashRoutine = StartCoroutine(FlashColorRoutine(Color.white));
+
+            if (Combat.Audio.SoundManager.Instance != null && currentHealth > 0f)
+            {
+                Combat.Audio.SoundManager.Instance.PlayEnemyHit();
+            }
+
+            Magic.SoulLinkTether.PropagateDirectDamage(this, damage, knockbackDirection);
+
             if (canDie && currentHealth <= 0f && !IsDead)
             {
                 Die(knockbackDirection);
@@ -340,6 +390,7 @@ namespace Combat
             if (_sr != null) _sr.color = brokenColor;
 
             ShowBrokenPopup(transform.position);
+            OnAnyDummyBroken?.Invoke(this);
 
             Debug.Log("<color=red><b>[DUMMY BROKEN]</b></color> Манекен разрушен! Восстановление через " + respawnDelay + " сек.");
 

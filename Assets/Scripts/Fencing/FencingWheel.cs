@@ -538,6 +538,13 @@ namespace Fencing
                     {
                         if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return;
                         if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanSwordAttack) return;
+                        if (Magic.EtherealSpell.IsPlayerEthereal)
+                        {
+                            Magic.EtherealSpell.NotifyBlockedAttack(transform.position);
+                            return;
+                        }
+                        if (Magic.SoulLinkSpell.IsSelectingTargets) return;
+                        if (Magic.AnchorRecallSpell.IsPlayerRecalling) return;
                         if (_fencingPlayer != null && _fencingPlayer.IsAttacking) return;
 
                         if (!hasAttacked)

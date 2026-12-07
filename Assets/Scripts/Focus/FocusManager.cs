@@ -36,15 +36,36 @@ public class FocusManager : MonoBehaviour
         private set => instance = value;
     }
 
-    [Header("Параметры ресурса фокуса")]
-    [Tooltip("Максимальный объем шкалы фокуса")]
-    public float maxFocus = 100f;
+    [Header("Параметры ячеек и жидкости (Единый ресурс)")]
+    [Tooltip("Количество ячеек в вертикальной шкале (можно менять динамически во время игры)")]
+    [Range(1, FocusLiquidSimulation.MaxSupportedCells)]
+    public int maxCells = 6;
 
-    [Tooltip("Порог шкалы фокуса для активации режима (по умолчанию 100)")]
+    [Tooltip("Количество единиц жидкости для заполнения одной ячейки (100 = 1 ячейка)")]
+    [Min(10f)]
+    public float unitsPerCell = 100f;
+
+    [Tooltip("Начальное количество полных фиолетовых ячеек при старте")]
+    [Range(0, FocusLiquidSimulation.MaxSupportedCells)]
+    public int startingFilledCells = 2;
+
+    [Tooltip("Сколько полных фиолетовых ячеек тратится на удар в режиме фокуса")]
+    [Min(1)]
+    public int focusStrikeCellCost = 1;
+
+    [Tooltip("Максимальная длительность прицеливания в фокусе (в сек. реального времени), после чего ячейка тратится")]
+    [Min(0.5f)]
+    public float maxFocusAimDuration = 3.5f;
+
+    [Header("Параметры ресурса фокуса (внутреннее представление)")]
+    [Tooltip("Максимальный объем шкалы фокуса (автоматически = maxCells * unitsPerCell)")]
+    public float maxFocus = 600f;
+
+    [Tooltip("Порог шкалы фокуса для активации режима (автоматически = focusStrikeCellCost * unitsPerCell)")]
     public float activationThreshold = 100f;
 
-    [Tooltip("Текущее значение шкалы фокуса (0..maxFocus)")]
-    public float focusPercent = 100f;         // 0..maxFocus
+    [Tooltip("Текущее значение жидкости в шкале (0..maxFocus)")]
+    public float focusPercent = 200f;
 
     [Tooltip("Активен ли режим фокуса в данный момент")]
     public bool isFocusActive = false;
@@ -61,14 +82,33 @@ public class FocusManager : MonoBehaviour
     [Tooltip("Длительность перехода в секундах реального времени")]
     public float transitionDuration = 0.2f;
 
-    [Tooltip("Скорость расхода фокуса (единиц в секунду реального времени)")]
-    public float focusDrainRate = 20f;             // ед/сек реального времени
+    [Tooltip("Устаревшая скорость утечки фокуса (не используется в дискретной системе ячеек)")]
+    public float focusDrainRate = 0f;
 
-    [Tooltip("Количество фокуса, накапливаемое при успешном ударе мечом")]
+    [Header("Награды жидкостью за крутые действия")]
+    [Tooltip("Жидкость при убийстве врага")]
+    public float focusGainOnKill = 60f;
+
+    [Tooltip("Жидкость при успешном парировании или отражении стрелы")]
+    public float focusGainOnParry = 45f;
+
+    [Tooltip("Жидкость при уклонении от атаки (рывок / отскок в тайминг или зону удара)")]
+    public float focusGainOnDodge = 35f;
+
+    [Tooltip("Жидкость при сбитии стамины (оглушении) врага")]
+    public float focusGainOnStaminaBreak = 30f;
+
+    [Tooltip("Жидкость при успешном ударе мечом")]
     public float focusGainOnHit = 15f;
 
-    [Tooltip("Количество фокуса, накапливаемое при успешном парировании")]
-    public float focusGainOnParry = 35f;
+    [Tooltip("Жидкость при ударе по подброшенному в воздух врагу (Air Juggle)")]
+    public float focusGainOnAirJuggleHit = 22f;
+
+    [Tooltip("Жидкость при разрушении тренировочного манекена")]
+    public float focusGainOnDummyBreak = 50f;
+
+    [Tooltip("Дополнительный бонус жидкости при смертельном ударе фокуса в слабую точку")]
+    public float lethalWeakPointBonusLiquid = 25f;
 
     [Header("UI Виньетка")]
     [Tooltip("CanvasGroup полноэкранной виньетки")]
@@ -80,6 +120,11 @@ public class FocusManager : MonoBehaviour
 
     private CircleCharge activeCircleCharge;
     private StrikeTrajectory activeStrikeTrajectory;
+    private FocusStrikeVFX activeFocusStrikeVfx;
+
+    [Header("VFX удара фокуса")]
+    [Tooltip("Опциональные кадры удара фокуса (по умолчанию из Assets/VFX/Удары/Фокус)")]
+    [SerializeField] private Sprite[] focusStrikeVfxFrames;
 
     [Header("Слабые точки (WeakPointSpawner)")]
     [Tooltip("Спавнер слабых точек на врагах в радиусе")]
@@ -166,11 +211,125 @@ public class FocusManager : MonoBehaviour
 
     /// <summary>
     /// Событие изменения шкалы фокуса для UI и других систем.
-    /// Передает актуальный процент (0..100).
+    /// Передает актуальный объем жидкости (0..maxFocus).
     /// </summary>
     public event Action<float> OnFocusChanged;
+    public event Action<float> OnLiquidPoured;
+    public event Action<int> OnCellsConsumed;
+    public event Action<int> OnMaxCellsChanged;
+    public event Action<int> OnInsufficientCells;
+    public event Action OnVisualResetSnap;
+
+    public int MaxCells => Mathf.Clamp(maxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+    public float UnitsPerCell => Mathf.Max(10f, unitsPerCell);
+    public int FocusStrikeCellCost => Mathf.Clamp(focusStrikeCellCost, 1, MaxCells);
+    public int FilledCells => Mathf.Clamp(Mathf.FloorToInt((focusPercent + 0.001f) / UnitsPerCell), 0, MaxCells);
+    public float ActiveCellFill01 => FilledCells >= MaxCells
+        ? 1f
+        : Mathf.Clamp01((focusPercent - FilledCells * UnitsPerCell) / UnitsPerCell);
+    public float FocusAimRemaining01 => maxFocusAimDuration > 0.01f
+        ? Mathf.Clamp01(_aimStamina / maxFocusAimDuration)
+        : 1f;
 
     private Coroutine vignetteRoutine;
+    private float _aimStamina = 3.5f;
+    private float _lastParryRewardTime = -10f;
+    private float _lastDodgeRewardTime = -10f;
+    private float _lastStaminaBreakRewardTime = -10f;
+    private float _lastInsufficientNotifyTime = -10f;
+
+    private void RecalculateBounds()
+    {
+        maxCells = Mathf.Clamp(maxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+        unitsPerCell = Mathf.Max(10f, unitsPerCell);
+        focusStrikeCellCost = Mathf.Clamp(focusStrikeCellCost, 1, maxCells);
+        maxFocus = maxCells * unitsPerCell;
+        activationThreshold = focusStrikeCellCost * unitsPerCell;
+        focusPercent = Mathf.Clamp(focusPercent, 0f, maxFocus);
+    }
+
+    public bool HasCells(int requiredCells)
+    {
+        if (requiredCells <= 0) return true;
+        return FilledCells >= requiredCells;
+    }
+
+    public bool TryConsumeCells(int count)
+    {
+        if (count <= 0) return true;
+        RecalculateBounds();
+
+        if (FilledCells < count)
+        {
+            NotifyInsufficientCells(count);
+            return false;
+        }
+
+        // Важно: списываем целые ячейки (count * unitsPerCell), сохраняя частичный #C9FF00 остаток сверху!
+        float consumeAmount = count * unitsPerCell;
+        focusPercent = Mathf.Clamp(focusPercent - consumeAmount, 0f, maxFocus);
+
+        OnCellsConsumed?.Invoke(count);
+        OnFocusChanged?.Invoke(focusPercent);
+        return true;
+    }
+
+    public void NotifyInsufficientCells(int requiredCells)
+    {
+        int req = Mathf.Max(1, requiredCells);
+        if (Time.unscaledTime - _lastInsufficientNotifyTime >= 0.35f)
+        {
+            _lastInsufficientNotifyTime = Time.unscaledTime;
+            OnInsufficientCells?.Invoke(req);
+
+            var p = GetPlayer();
+            Vector3 pos = (p != null ? p.position : transform.position) + Vector3.up * 1.55f;
+            string msg = req == 1 ? "Нужна 1 ячейка!" : $"Нужно ячеек: {req}!";
+            Combat.Common.CombatFloatingText.Spawn(pos, msg, new Color(0.82f, 0.38f, 1f, 1f), 0.95f);
+        }
+    }
+
+    public void SetMaxCells(int newMaxCells, bool preserveLiquid = true)
+    {
+        int clamped = Mathf.Clamp(newMaxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+        if (clamped == maxCells && Mathf.Approximately(maxFocus, clamped * UnitsPerCell)) return;
+
+        maxCells = clamped;
+        maxFocus = maxCells * UnitsPerCell;
+        activationThreshold = focusStrikeCellCost * UnitsPerCell;
+        focusPercent = preserveLiquid ? Mathf.Clamp(focusPercent, 0f, maxFocus) : Mathf.Clamp(startingFilledCells * UnitsPerCell, 0f, maxFocus);
+
+        OnMaxCellsChanged?.Invoke(maxCells);
+        OnFocusChanged?.Invoke(focusPercent);
+    }
+
+    public void AddMaxCells(int delta, bool fillAddedCells = false)
+    {
+        int prev = MaxCells;
+        SetMaxCells(prev + delta, preserveLiquid: true);
+        int gained = MaxCells - prev;
+        if (fillAddedCells && gained > 0)
+        {
+            AddFocus(gained * UnitsPerCell);
+        }
+    }
+
+    public void EnsureMinimumCells(int minCells, bool instantVisual = true)
+    {
+        int clampedMin = Mathf.Clamp(minCells, 0, MaxCells);
+        float minUnits = clampedMin * UnitsPerCell;
+        if (focusPercent < minUnits)
+        {
+            if (instantVisual)
+            {
+                SetFocus(minUnits, instantVisual: true);
+            }
+            else
+            {
+                AddFocus(minUnits - focusPercent);
+            }
+        }
+    }
 
     /// <summary>
     /// Применяет параметры фокуса из инспектора игрока (PlayerFocusController).
@@ -180,12 +339,23 @@ public class FocusManager : MonoBehaviour
         if (config == null) return;
         playerFocusController = config;
 
-        maxFocus = config.MaxFocus;
-        activationThreshold = config.ActivationThreshold;
-        focusDrainRate = config.FocusDrainRate;
-        focusGainOnHit = config.FocusGainOnHit;
-        focusGainOnParry = config.FocusGainOnParry;
+        int prevMaxCells = maxCells;
+        maxCells = Mathf.Clamp(config.MaxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+        unitsPerCell = Mathf.Max(10f, config.UnitsPerCell);
+        startingFilledCells = Mathf.Clamp(config.StartingFilledCells, 0, maxCells);
+        focusStrikeCellCost = Mathf.Clamp(config.FocusStrikeCellCost, 1, maxCells);
+        maxFocusAimDuration = Mathf.Max(0.5f, config.MaxFocusAimDuration);
 
+        focusGainOnKill = config.FocusGainOnKill;
+        focusGainOnParry = config.FocusGainOnParry;
+        focusGainOnDodge = config.FocusGainOnDodge;
+        focusGainOnStaminaBreak = config.FocusGainOnStaminaBreak;
+        focusGainOnHit = config.FocusGainOnHit;
+        focusGainOnAirJuggleHit = config.FocusGainOnAirJuggleHit;
+        focusGainOnDummyBreak = config.FocusGainOnDummyBreak;
+        lethalWeakPointBonusLiquid = config.LethalWeakPointBonusLiquid;
+
+        focusDrainRate = config.FocusDrainRate;
         timeScaleInFocus = config.TimeScaleInFocus;
         cameraZoomMultiplier = config.CameraZoomMultiplier;
         transitionDuration = config.TransitionDuration;
@@ -203,11 +373,14 @@ public class FocusManager : MonoBehaviour
 
         playerHoverRadius = config.PlayerHoverRadius;
 
-        if (focusPercent > maxFocus)
+        RecalculateBounds();
+        _aimStamina = maxFocusAimDuration;
+
+        if (maxCells != prevMaxCells)
         {
-            focusPercent = maxFocus;
-            OnFocusChanged?.Invoke(focusPercent);
+            OnMaxCellsChanged?.Invoke(maxCells);
         }
+        OnFocusChanged?.Invoke(focusPercent);
     }
 
     /// <summary>
@@ -241,15 +414,97 @@ public class FocusManager : MonoBehaviour
         }
 
         instance = this;
+        RecalculateBounds();
+        focusPercent = Mathf.Clamp(startingFilledCells * UnitsPerCell, 0f, maxFocus);
+        _aimStamina = maxFocusAimDuration;
+
         EnsurePlayerConfig();
         EnsureVignetteReference();
         EnsurePlayerCollider();
+    }
+
+    private void OnEnable()
+    {
+        Combat.EnemyAIController2D.OnAnyEnemyDied -= HandleAnyEnemyDied;
+        Combat.EnemyAIController2D.OnAnyEnemyDied += HandleAnyEnemyDied;
+        Combat.CombatDummy2D.OnAnyDummyBroken -= HandleAnyDummyBroken;
+        Combat.CombatDummy2D.OnAnyDummyBroken += HandleAnyDummyBroken;
     }
 
     private void Start()
     {
         EnsurePlayerConfig();
         EnsurePlayerCollider();
+    }
+
+    private void HandleAnyEnemyDied(Combat.EnemyAIController2D enemy)
+    {
+        if (focusGainOnKill > 0f)
+        {
+            AddFocus(focusGainOnKill);
+        }
+    }
+
+    private void HandleAnyDummyBroken(Combat.CombatDummy2D dummy)
+    {
+        if (focusGainOnDummyBreak > 0f)
+        {
+            AddFocus(focusGainOnDummyBreak);
+        }
+    }
+
+    public void NotifyParry()
+    {
+        if (focusGainOnParry <= 0f) return;
+        if (Time.unscaledTime - _lastParryRewardTime < 0.12f) return;
+        _lastParryRewardTime = Time.unscaledTime;
+        AddFocus(focusGainOnParry);
+    }
+
+    public void NotifyDodge(Vector3? worldPos = null)
+    {
+        if (focusGainOnDodge <= 0f) return;
+        if (Time.unscaledTime - _lastDodgeRewardTime < 0.55f) return;
+        _lastDodgeRewardTime = Time.unscaledTime;
+
+        AddFocus(focusGainOnDodge);
+
+        Vector3 spawnPos = worldPos ?? (GetPlayer() != null ? GetPlayer().position : transform.position);
+        Combat.Common.CombatFloatingText.Spawn(spawnPos + Vector3.up * 1.35f, "УКЛОНЕНИЕ!", new Color(0.79f, 1f, 0f, 1f), 0.78f);
+    }
+
+    public void NotifyStaminaBreak()
+    {
+        if (focusGainOnStaminaBreak <= 0f) return;
+        if (Time.unscaledTime - _lastStaminaBreakRewardTime < 0.12f) return;
+        _lastStaminaBreakRewardTime = Time.unscaledTime;
+        AddFocus(focusGainOnStaminaBreak);
+    }
+
+    public void NotifySwordHit(bool isAirJuggle = false)
+    {
+        float amount = isAirJuggle ? focusGainOnAirJuggleHit : focusGainOnHit;
+        if (amount > 0f)
+        {
+            AddFocus(amount);
+        }
+    }
+
+    private void OnValidate()
+    {
+        maxCells = Mathf.Clamp(maxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+        unitsPerCell = Mathf.Max(10f, unitsPerCell);
+        startingFilledCells = Mathf.Clamp(startingFilledCells, 0, maxCells);
+        focusStrikeCellCost = Mathf.Clamp(focusStrikeCellCost, 1, maxCells);
+        maxFocus = maxCells * unitsPerCell;
+        activationThreshold = focusStrikeCellCost * unitsPerCell;
+
+        if (Application.isPlaying)
+        {
+            focusPercent = Mathf.Clamp(focusPercent, 0f, maxFocus);
+            OnMaxCellsChanged?.Invoke(maxCells);
+            OnFocusChanged?.Invoke(focusPercent);
+        }
     }
 
     private void OnDestroy()
@@ -271,6 +526,9 @@ public class FocusManager : MonoBehaviour
 
     private void OnDisable()
     {
+        Combat.EnemyAIController2D.OnAnyEnemyDied -= HandleAnyEnemyDied;
+        Combat.CombatDummy2D.OnAnyDummyBroken -= HandleAnyDummyBroken;
+
         if (isFocusActive)
         {
             ExitFocus();
@@ -494,16 +752,14 @@ public class FocusManager : MonoBehaviour
     private void Update()
     {
 #if UNITY_EDITOR
-        // Быстрое пополнение фокуса клавишей F для мгновенного тестирования
-        try
-        {
-            if (Input.GetKeyDown(KeyCode.F))
-            {
-                AddFocus(100f);
-            }
-        }
-        catch {}
+        HandleDebugHotkeys();
 #endif
+
+        // Восстанавливаем внутренний буфер времени прицеливания, когда игрок не в фокусе
+        if (!isFocusActive)
+        {
+            _aimStamina = Mathf.Min(maxFocusAimDuration, _aimStamina + Time.unscaledDeltaTime * (maxFocusAimDuration * 0.7f));
+        }
 
         // Если удар в процессе исполнения — обрабатываем вытягивание разреза и проверку попадания
         if (strikeExecuting)
@@ -554,12 +810,16 @@ public class FocusManager : MonoBehaviour
         bool rmbDown = ReadRMBDown();
         bool lmbDown = ReadLMBDown();
 
-        // 1. Вход в фокус: если курсор над игроком и ПКМ нажата или удерживается
+        // 1. Вход в фокус: если ПКМ нажата или удерживается
         if (!isFocusActive)
         {
             if ((rmbDown || rmbHeld) && CanEnterFocus())
             {
                 EnterFocus();
+            }
+            else if (rmbDown && CanEnterFocusIgnoreResource() && !HasCells(FocusStrikeCellCost))
+            {
+                NotifyInsufficientCells(FocusStrikeCellCost);
             }
         }
         else
@@ -587,16 +847,16 @@ public class FocusManager : MonoBehaviour
                 }
             }
 
-            // 3. Отпускание ПКМ без нажатия ЛКМ — мягкая отмена фокуса без выполнения удара
+            // 3. Отпускание ПКМ без нажатия ЛКМ — мягкая отмена фокуса без траты ячейки
             if (!rmbHeld && focusActiveTimer >= 0.05f)
             {
-                Debug.Log("<color=#888888>[FOCUS]</color> ПКМ отпущена без удара по ЛКМ — отмена фокуса без удара.");
+                Debug.Log("<color=#888888>[FOCUS]</color> ПКМ отпущена без удара по ЛКМ — отмена фокуса без траты ячейки.");
                 ExitFocus();
                 return;
             }
         }
 
-        // 3. Расход ресурса фокуса в активном режиме (используется Time.unscaledDeltaTime)
+        // 3. Контроль времени прицеливания и обновление слабых точек в активном фокусе (жидкость не утекает)
         if (isFocusActive)
         {
             if (!strikeExecuting)
@@ -610,18 +870,51 @@ public class FocusManager : MonoBehaviour
                 }
             }
 
-            focusPercent -= focusDrainRate * Time.unscaledDeltaTime;
-
-            // Кейс 4: Шкала дошла до 0 -> принудительный ExitFocus() без штрафа
-            if (focusPercent <= 0f)
+            _aimStamina -= Time.unscaledDeltaTime;
+            if (_aimStamina <= 0f)
             {
-                focusPercent = 0f;
+                TryConsumeCells(FocusStrikeCellCost);
+                _aimStamina = maxFocusAimDuration;
+
+                var p = GetPlayer();
+                Vector3 spawnPos = (p != null ? p.position : transform.position) + Vector3.up * 1.5f;
+                Combat.Common.CombatFloatingText.Spawn(spawnPos, "Фокус иссяк!", new Color(0.82f, 0.38f, 1f, 1f), 0.85f);
                 ExitFocus();
             }
-
-            OnFocusChanged?.Invoke(focusPercent);
         }
     }
+
+#if UNITY_EDITOR
+    private void HandleDebugHotkeys()
+    {
+        bool fPressed = false;
+        bool leftBracket = false;
+        bool rightBracket = false;
+
+#if ENABLE_INPUT_SYSTEM
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null)
+        {
+            if (kb.fKey.wasPressedThisFrame) fPressed = true;
+            if (kb.leftBracketKey.wasPressedThisFrame) leftBracket = true;
+            if (kb.rightBracketKey.wasPressedThisFrame) rightBracket = true;
+        }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
+        try
+        {
+            if (Input.GetKeyDown(KeyCode.F)) fPressed = true;
+            if (Input.GetKeyDown(KeyCode.LeftBracket)) leftBracket = true;
+            if (Input.GetKeyDown(KeyCode.RightBracket)) rightBracket = true;
+        }
+        catch { }
+#endif
+
+        if (fPressed) AddFocus(UnitsPerCell);
+        if (leftBracket) SetMaxCells(MaxCells - 1);
+        if (rightBracket) SetMaxCells(MaxCells + 1);
+    }
+#endif
 
     /// <summary>
     /// Проверяет, находится ли курсор мыши над коллайдером игрока или в зоне наведения.
@@ -757,32 +1050,36 @@ public class FocusManager : MonoBehaviour
         return Vector2.Distance(mouseWorld, (Vector2)playerPos) < 0.5f;
     }
 
-    /// <summary>
-    /// Возвращает true, если накоплен необходимый ресурс фокуса (>= activationThreshold),
-    /// курсор наведен на игрока, и игра не находится во внешней паузе.
-    /// </summary>
-    public bool CanEnterFocus()
+    private bool CanEnterFocusIgnoreResource()
     {
-        // Ввод блокируется активным диалогом
         if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return false;
-
-        // Проверка ограничений способностей (Обучение)
         if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanUseFocus) return false;
 
-        // В стойке магии вход в режим фокуса запрещен
         if (IsMagicStanceActive()) return false;
+        if (Magic.EtherealSpell.IsPlayerEthereal) return false;
+        if (Magic.SoulLinkSpell.IsSelectingTargets) return false;
 
-        // Кейс 7: Ввод блокируется, если Time.timeScale был изменен извне (например, другим эффектом)
+        if (Magic.PlayerMagicManager.ActiveInstance != null &&
+            Magic.PlayerMagicManager.ActiveInstance.ShouldBlockFocusRMB()) return false;
+
         if (!Mathf.Approximately(Time.timeScale, 1.0f)) return false;
-
-        // Вход разрешен только при достижении порога активации (по дефолту 100)
-        if (focusPercent < activationThreshold) return false;
         if (isFocusActive) return false;
 
         var p = GetPlayer();
         if (p == null) return false;
 
         return true;
+    }
+
+    /// <summary>
+    /// Возвращает true, если накоплена минимум 1 полная фиолетовая ячейка (>= focusStrikeCellCost),
+    /// и игра не находится во внешней паузе/диалоге.
+    /// </summary>
+    public bool CanEnterFocus()
+    {
+        if (!CanEnterFocusIgnoreResource()) return false;
+        if (_aimStamina < 0.35f) return false;
+        return HasCells(FocusStrikeCellCost);
     }
 
     [ContextMenu("Заполнить фокус на 100%")]
@@ -870,6 +1167,9 @@ public class FocusManager : MonoBehaviour
     /// </summary>
     private void ExecuteStrike(Vector2 dir)
     {
+        TryConsumeCells(FocusStrikeCellCost);
+        _aimStamina = maxFocusAimDuration;
+
         strikeExecuting = true;
         strikeTimer = 0f;
         lockedStrikeDir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right;
@@ -890,6 +1190,15 @@ public class FocusManager : MonoBehaviour
         {
             activeStrikeTrajectory.LockStrike(lockedStrikeOrigin, lockedStrikeDir, strikeRange);
         }
+
+        activeFocusStrikeVfx = FocusStrikeVFX.Spawn(
+            lockedStrikeOrigin,
+            lockedStrikeDir,
+            strikeRange,
+            strikeWidth,
+            strikeDuration,
+            focusStrikeVfxFrames
+        );
 
         Debug.Log($"<color=#FFFFFF>[STRIKE]</color> Удар выпущен! Направление: {lockedStrikeDir}, Длина: {strikeRange}");
     }
@@ -967,11 +1276,19 @@ public class FocusManager : MonoBehaviour
                 var vovaTarget = hitEnemy.GetComponent<Combat.Tutorial.TutorialVovaController>() ?? hitEnemy.GetComponentInParent<Combat.Tutorial.TutorialVovaController>();
                 if (vovaTarget != null)
                 {
+                    if (activeFocusStrikeVfx != null)
+                    {
+                        activeFocusStrikeVfx.SetImpactTint(new Color(1f, 0.28f, 0.25f, 1f));
+                    }
                     vovaTarget.ExecuteFocusFinisher();
-                    RestoreFocusToFull();
                     ApplyKillBuffs();
                     ExitFocus();
                     return;
+                }
+
+                if (activeFocusStrikeVfx != null)
+                {
+                    activeFocusStrikeVfx.SetImpactTint(new Color(0.75f, 0.96f, 1f, 1f));
                 }
 
                 hitEnemy.SendMessage("TakeDamage", normalStrikeDamage, SendMessageOptions.DontRequireReceiver);
@@ -1059,7 +1376,6 @@ public class FocusManager : MonoBehaviour
         if (tutorialVova != null)
         {
             tutorialVova.ExecuteFocusFinisher();
-            RestoreFocusToFull();
             ApplyKillBuffs();
             ExitFocus();
             return;
@@ -1067,6 +1383,10 @@ public class FocusManager : MonoBehaviour
 
         if (isLethal)
         {
+            if (activeFocusStrikeVfx != null)
+            {
+                activeFocusStrikeVfx.SetImpactTint(new Color(1f, 0.28f, 0.25f, 1f));
+            }
             Debug.Log($"<color=#FF2222>[STRIKE HIT]</color> Летальный удар по {(enemyObj != null ? enemyObj.name : "точке")}!");
 
             if (enemyObj != null)
@@ -1097,12 +1417,19 @@ public class FocusManager : MonoBehaviour
                 }
             }
 
-            RestoreFocusToFull();
+            if (lethalWeakPointBonusLiquid > 0f)
+            {
+                AddFocus(lethalWeakPointBonusLiquid);
+            }
             ApplyKillBuffs();
             ExitFocus();
         }
         else
         {
+            if (activeFocusStrikeVfx != null)
+            {
+                activeFocusStrikeVfx.SetImpactTint(new Color(0.75f, 0.96f, 1f, 1f));
+            }
             Debug.Log($"<color=#FFFFFF>[STRIKE HIT]</color> Нелетальный удар по {(enemyObj != null ? enemyObj.name : "точке")}!");
 
             if (enemyObj != null)
@@ -1132,41 +1459,48 @@ public class FocusManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Разрешение промаха:
-    /// - Списание штрафа фокуса (missPenalty)
+    /// Разрешение промаха (1 ячейка уже списана при выпуске удара):
     /// - ExitFocus()
     /// </summary>
     public void ResolveMiss()
     {
         if (!isFocusActive) return;
 
-        // Штраф фокуса
-        focusPercent = Mathf.Clamp(focusPercent - missPenalty, 0f, maxFocus);
-        OnFocusChanged?.Invoke(focusPercent);
+        if (activeFocusStrikeVfx != null)
+        {
+            activeFocusStrikeVfx.SetImpactTint(new Color(0.65f, 0.70f, 0.78f, 0.8f));
+        }
 
-        Debug.Log($"<color=#888888>[FOCUS]</color> Промах! Списано {missPenalty} фокуса.");
+        Debug.Log("<color=#888888>[FOCUS]</color> Промах фокус-удара! Ячейка израсходована.");
 
         ExitFocus();
     }
 
     /// <summary>
-    /// Мгновенно восстанавливает шкалу фокуса до максимума.
+    /// Мгновенно восстанавливает все ячейки шкалы до максимума.
     /// </summary>
     public void RestoreFocusToFull()
     {
+        RecalculateBounds();
         focusPercent = maxFocus;
+        OnVisualResetSnap?.Invoke();
         OnFocusChanged?.Invoke(focusPercent);
-        Debug.Log($"<color=#00FFAA>[FOCUS]</color> Шкала фокуса мгновенно восстановлена на 100% ({maxFocus})!");
+        Debug.Log($"<color=#00FFAA>[FOCUS]</color> Шкала ячеек мгновенно заполнена на 100% ({MaxCells}/{MaxCells})!");
     }
 
     /// <summary>
-    /// Устанавливает точное значение шкалы фокуса.
+    /// Устанавливает точное значение жидкости в шкале.
     /// </summary>
-    public void SetFocus(float value)
+    public void SetFocus(float value, bool instantVisual = true)
     {
+        RecalculateBounds();
         float previous = focusPercent;
         focusPercent = Mathf.Clamp(value, 0f, maxFocus);
-        if (!Mathf.Approximately(previous, focusPercent))
+        if (instantVisual)
+        {
+            OnVisualResetSnap?.Invoke();
+        }
+        if (!Mathf.Approximately(previous, focusPercent) || instantVisual)
         {
             OnFocusChanged?.Invoke(focusPercent);
         }
@@ -1362,33 +1696,38 @@ public class FocusManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Прибавляет количество фокуса, клампит до maxFocus и вызывает OnFocusChanged.
+    /// Прибавляет количество жидкости (наливается сверху шкалы), клампит до maxFocus и вызывает OnLiquidPoured/OnFocusChanged.
     /// </summary>
     public void AddFocus(float amount)
     {
         if (amount <= 0f) return;
+        RecalculateBounds();
 
         float previous = focusPercent;
         focusPercent = Mathf.Clamp(focusPercent + amount, 0f, maxFocus);
+        float delta = focusPercent - previous;
 
-        if (!Mathf.Approximately(previous, focusPercent))
+        if (delta > 0.0001f)
         {
+            OnLiquidPoured?.Invoke(delta);
             OnFocusChanged?.Invoke(focusPercent);
         }
     }
 
     /// <summary>
-    /// Вычитает количество фокуса, клампит от 0 до maxFocus и вызывает OnFocusChanged.
+    /// Вычитает количество жидкости, клампит от 0 до maxFocus и вызывает OnFocusChanged.
     /// </summary>
     public void ConsumeFocus(float amount)
     {
         if (amount <= 0f) return;
+        RecalculateBounds();
 
         float previous = focusPercent;
         focusPercent = Mathf.Clamp(focusPercent - amount, 0f, maxFocus);
 
         if (!Mathf.Approximately(previous, focusPercent))
         {
+            OnCellsConsumed?.Invoke(0);
             OnFocusChanged?.Invoke(focusPercent);
         }
     }

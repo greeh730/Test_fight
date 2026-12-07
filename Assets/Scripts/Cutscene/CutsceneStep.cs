@@ -1,0 +1,77 @@
+// Assets/Scripts/Cutscene/CutsceneStep.cs
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Events;
+using Combat.Dialogue;
+
+namespace Combat.Cutscene
+{
+    public enum CutsceneStepType
+    {
+        Wait = 0,
+        CameraMove = 1,
+        CameraReturnToPlayer = 2,
+        CameraShake = 3,
+        Dialogue = 4,
+        MoveActor = 5,
+        FaceDirection = 6,
+        PlayAnimation = 7,
+        SetObjectActive = 8,
+        UnityEventAction = 9
+    }
+
+    /// <summary>
+    /// Один шаг кат-сцены: движение камеры, диалог, движение персонажа, поворот, анимация, пауза или событие.
+    /// </summary>
+    [Serializable]
+    public class CutsceneStep
+    {
+        public CutsceneStepType stepType = CutsceneStepType.Wait;
+        public string stepLabel = "";
+        public bool waitForCompletion = true;
+
+        // Wait / Camera / Shake duration
+        public float duration = 1.0f;
+
+        // CameraMove / CameraReturnToPlayer
+        public Transform cameraTargetPoint;
+        public Vector2 cameraFallbackPos;
+        public bool changeOrthoSize = true;
+        public float targetOrthoSize = 5.5f;
+        public AnimationCurve easeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+        // CameraShake
+        public float shakeIntensity = 0.25f;
+
+        // Dialogue
+        public List<DialogueLine> dialogueLines = new List<DialogueLine>();
+
+        // Actor targeting (MoveActor / FaceDirection / PlayAnimation)
+        public bool usePlayerAsActor = false;
+        public Transform actor;
+
+        // MoveActor
+        public Transform moveTargetPoint;
+        public Vector2 moveFallbackPos;
+        public float moveSpeed = 4.5f;
+        public bool autoFlipX = true;
+        public string animatorMoveParam = "Speed";
+        public float animatorMoveValue = 1f;
+
+        // FaceDirection
+        public bool faceRight = true;
+        public Transform lookAtTarget;
+
+        // PlayAnimation
+        public string animatorTrigger = "";
+        public string animatorStateName = "";
+
+        // SetObjectActive
+        public GameObject targetObject;
+        public bool setActive = true;
+
+        // UnityEventAction
+        public UnityEvent onExecute;
+    }
+}

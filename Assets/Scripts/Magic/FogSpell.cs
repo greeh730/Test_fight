@@ -43,10 +43,11 @@ namespace Magic
         protected virtual void Awake()
         {
             spellName = "Туман";
-            // Белая обводка по требованию пользователя
-            borderColor = Color.white;
-            arrowColor = new Color(0.92f, 0.96f, 1.0f, 1f);
-            fillColor = new Color(0.04f, 0.05f, 0.07f, 0.96f);
+            category = MagicCategory.Control;
+            comboSequence = new MagicRuneKey[] { MagicRuneKey.E, MagicRuneKey.E };
+            borderColor = MagicCategoryUtility.GetCardBorderColor(MagicCategory.Control);
+            arrowColor = MagicCategoryUtility.GetCardAccentColor(MagicCategory.Control);
+            fillColor = MagicCategoryUtility.GetCardFillColor(MagicCategory.Control);
 
             EnsureFogIcon();
             EnsureFogPrefab();
@@ -187,6 +188,11 @@ namespace Magic
         protected override void OnValidate()
         {
             base.OnValidate();
+            category = MagicCategory.Control;
+            if (comboSequence == null || comboSequence.Length == 0)
+            {
+                comboSequence = new MagicRuneKey[] { MagicRuneKey.E, MagicRuneKey.E };
+            }
             EnsureFogIcon();
             EnsureFogPrefab();
         }

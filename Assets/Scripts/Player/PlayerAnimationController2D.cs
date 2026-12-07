@@ -90,12 +90,16 @@ namespace Combat.Player
         private float _damageTimer = 0f;
         private float _attackTimer = 0f;
         private bool _strikeFiredForCurrentAttack = true;
+        private float _currentAttackSpeedOverride = 1.0f;
 
         /// <summary>Вызывается в момент прохождения клинка через зону удара (Animation Event).</summary>
         public event Action OnAttackStrike;
 
         /// <summary>Вызывается при прерывании замаха уроном/смертью до момента удара.</summary>
         public event Action OnAttackCancelled;
+
+        /// <summary>Вызывается при полном окончании текущей анимации удара.</summary>
+        public event Action OnAttackFinished;
 
         public string CurrentState => _currentState;
         public string CurrentAttackState => _currentAttackState;
@@ -106,7 +110,7 @@ namespace Combat.Player
             set => attackDuration = Mathf.Max(0.05f, value);
         }
 
-        public float EffectiveAttackDuration => attackDuration / GetAttackSpeedMultiplier(_currentAttackState);
+        public float EffectiveAttackDuration => attackDuration / (GetAttackSpeedMultiplier(_currentAttackState) * Mathf.Max(0.01f, _currentAttackSpeedOverride));
 
         public float GlobalAnimationSpeed
         {
@@ -282,12 +286,19 @@ namespace Combat.Player
                 {
                     float clipLen = GetAttackClipLength(_currentAttackState);
                     float effDur = EffectiveAttackDuration;
-                    animator.speed = (clipLen > 0.01f && effDur > 0.01f) ? (clipLen / effDur) : GetAttackSpeedMultiplier(_currentAttackState);
+                    animator.speed = (clipLen > 0.01f && effDur > 0.01f)
+                        ? (clipLen / effDur)
+                        : (GetAttackSpeedMultiplier(_currentAttackState) * Mathf.Max(0.01f, _currentAttackSpeedOverride));
                 }
-                if (_attackTimer <= 0f && !_strikeFiredForCurrentAttack)
+                if (_attackTimer <= 0f)
                 {
-                    _strikeFiredForCurrentAttack = true;
-                    OnAttackStrike?.Invoke();
+                    if (!_strikeFiredForCurrentAttack)
+                    {
+                        _strikeFiredForCurrentAttack = true;
+                        OnAttackStrike?.Invoke();
+                    }
+                    _currentAttackSpeedOverride = 1.0f;
+                    OnAttackFinished?.Invoke();
                 }
                 return;
             }
@@ -325,18 +336,21 @@ namespace Combat.Player
         /// <summary>
         /// Воспроизводит анимацию удара согласно фехтовальному направлению.
         /// </summary>
-        public void PlayAttackAnimation(AttackDirection direction)
+        public void PlayAttackAnimation(AttackDirection direction, float speedMultiplier = 1.0f)
         {
             string animState = DirectionToAnimState(direction);
 
             _currentAttackState = animState;
+            _currentAttackSpeedOverride = Mathf.Max(0.1f, speedMultiplier);
             float clipLen = GetAttackClipLength(animState);
             float effDur = EffectiveAttackDuration;
             _attackTimer = effDur;
             _strikeFiredForCurrentAttack = false;
 
             // Масштабируем скорость анимации под эффективную длительность атаки
-            float targetSpeed = (clipLen > 0.01f && effDur > 0.01f) ? (clipLen / effDur) : GetAttackSpeedMultiplier(animState);
+            float targetSpeed = (clipLen > 0.01f && effDur > 0.01f)
+                ? (clipLen / effDur)
+                : (GetAttackSpeedMultiplier(animState) * _currentAttackSpeedOverride);
 
             EnsureAnimator();
             PlayState(animState, targetSpeed);
@@ -370,6 +384,7 @@ namespace Combat.Player
         {
             _damageTimer = damageDuration;
             _attackTimer = 0f;
+            _currentAttackSpeedOverride = 1.0f;
             CancelPendingAttack();
             PlayState("Damage", damageAnimationSpeed * globalAnimationSpeed);
         }
@@ -377,6 +392,7 @@ namespace Combat.Player
         private void HandleDeath()
         {
             _attackTimer = 0f;
+            _currentAttackSpeedOverride = 1.0f;
             CancelPendingAttack();
             PlayState("Damage", 0f);
             if (animator != null) animator.speed = 0f;
@@ -386,6 +402,7 @@ namespace Combat.Player
         {
             _damageTimer = 0f;
             _attackTimer = 0f;
+            _currentAttackSpeedOverride = 1.0f;
             CancelPendingAttack();
             PlayState("Idle", idleAnimationSpeed * globalAnimationSpeed);
         }

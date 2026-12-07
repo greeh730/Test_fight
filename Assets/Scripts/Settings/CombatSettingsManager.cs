@@ -169,14 +169,18 @@ namespace Combat.Settings
             var focusUI = FindAnyObjectByType<FocusUI>();
             if (focusUI != null && settings != null)
             {
-                if (settings.focusBarPosY < 75f)
-                {
-                    settings.focusBarPosY = 83.43f;
-                    settings.focusBarPosX = 18.08f;
-                    settings.focusBarScale = 1.91f;
-                }
+                MigrateLegacyFocusBarSettings(settings);
                 focusUI.ApplySettings(settings.focusBarScale, settings.focusBarPosX, settings.focusBarPosY);
             }
+        }
+
+        private static void MigrateLegacyFocusBarSettings(WheelSettingsData data)
+        {
+            if (data == null || data.liquidGaugeMigrated) return;
+            data.focusBarScale = 1.0f;
+            data.focusBarPosX = 28.0f;
+            data.focusBarPosY = 140.0f;
+            data.liquidGaugeMigrated = true;
         }
 
         public void LoadSettings()
@@ -189,13 +193,7 @@ namespace Combat.Settings
                     var loaded = JsonUtility.FromJson<WheelSettingsData>(json);
                     if (loaded != null)
                     {
-                        // Валидация координат шкалы фокуса: предотвращаем наложение на полоску здоровья
-                        if (loaded.focusBarPosY < 75f)
-                        {
-                            loaded.focusBarPosY = 83.43f;
-                            loaded.focusBarPosX = 18.08f;
-                            loaded.focusBarScale = 1.91f;
-                        }
+                        MigrateLegacyFocusBarSettings(loaded);
                         settings = loaded;
                         return;
                     }

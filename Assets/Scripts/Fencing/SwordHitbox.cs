@@ -274,6 +274,10 @@ namespace Fencing
             {
                 isFlipped = true;
             }
+            else if (direction == AttackDirection.Right || direction == AttackDirection.UpRight || direction == AttackDirection.DownRight)
+            {
+                isFlipped = false;
+            }
 
             // 1. Pixel-art визуальный эффект взмаха меча
             if (slashVfx != null)
@@ -405,6 +409,9 @@ namespace Fencing
 
             Transform ownerTransform = Owner;
             bool hitAny = false;
+            bool parriedAny = false;
+            bool hitNonParry = false;
+            bool hitAirborne = false;
 
             float playerStrikeDirX = GetHorizontalAttackSign(attackDir);
             float playerPosX = ownerTransform != null ? ownerTransform.position.x : transform.position.x;
@@ -448,6 +455,7 @@ namespace Fencing
                     {
                         enemy.ParryStun();
                         hitAny = true;
+                        parriedAny = true;
 
                         // Помечаем врага как обработанного в текущем взмахе, чтобы он не получил двойной урон/отталкивание в этот же кадр
                         _hitReceiversInCurrentSwing.Add(enemy);
@@ -517,6 +525,12 @@ namespace Fencing
                         if (receiver != null) _hitReceiversInCurrentSwing.Add(receiver);
 
                         hitAny = true;
+                        hitNonParry = true;
+                        if (receiver is MonoBehaviour recMb && recMb != null)
+                        {
+                            var air = recMb.GetComponent<AirJuggleReceiver2D>() ?? recMb.GetComponentInParent<AirJuggleReceiver2D>();
+                            if (air != null && air.IsAirborne) hitAirborne = true;
+                        }
                         OnSlashHit?.Invoke(hit, attackDir);
                         hurtbox.ReceiveHit(attackConfig, hitPoint, knockbackDir);
                         TriggerPlayerHitstop();
@@ -534,6 +548,9 @@ namespace Fencing
                         _hitReceiversInCurrentSwing.Add(target);
 
                         hitAny = true;
+                        hitNonParry = true;
+                        var air = hit.GetComponent<AirJuggleReceiver2D>() ?? hit.GetComponentInParent<AirJuggleReceiver2D>();
+                        if (air != null && air.IsAirborne) hitAirborne = true;
                         OnSlashHit?.Invoke(hit, attackDir);
                         target.TakeHit(attackConfig, targetZone, hitPoint, knockbackDir);
                         TriggerPlayerHitstop();
@@ -543,6 +560,7 @@ namespace Fencing
                         // Вариант 3: Fallback для прочих разрушаемых объектов/декораций
                         _hitTargetsInCurrentSwing.Add(hit);
                         hitAny = true;
+                        hitNonParry = true;
                         OnSlashHit?.Invoke(hit, attackDir);
                         hit.SendMessage("TakeHit", attackConfig, SendMessageOptions.DontRequireReceiver);
                         hit.SendMessage("TakeDamage", effectiveDamage, SendMessageOptions.DontRequireReceiver);
@@ -550,9 +568,20 @@ namespace Fencing
                 }
             }
 
-            if (hitAny && FocusManager.Instance != null)
+            if (FocusManager.Instance != null)
             {
-                FocusManager.Instance.AddFocus(FocusManager.Instance.focusGainOnHit);
+                if (parriedAny)
+                {
+                    FocusManager.Instance.NotifyParry();
+                }
+                if (hitNonParry)
+                {
+                    FocusManager.Instance.NotifySwordHit(hitAirborne);
+                }
+                else if (hitAny && !parriedAny)
+                {
+                    FocusManager.Instance.NotifySwordHit(false);
+                }
             }
         }
 

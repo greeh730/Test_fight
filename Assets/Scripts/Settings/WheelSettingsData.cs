@@ -38,6 +38,8 @@ namespace Combat.Settings
         public bool showHitboxes = true;
         [Tooltip("Бессмертие игрока: урон не опускает здоровье ниже 1 HP")]
         public bool immortalOneHp = false;
+        [Tooltip("Заменить обычный рывок (Dash) на Глюк-дэш (телепортация вперёд + глитч-эффект экрана)")]
+        public bool useGlitchDash = false;
 
         [Header("--- Audio & Volume ---")]
         public float masterVolume = 1.0f;          // 0.0 - 1.0
@@ -74,14 +76,17 @@ namespace Combat.Settings
         public FencingWheelPlacement wheelPlacement = FencingWheelPlacement.BottomLeft;
 
         [Header("--- Focus Bar UI ---")]
-        [Tooltip("Размер шкалы фокуса (масштаб)")]
-        public float focusBarScale = 1.91f;        // 0.5 - 2.5
+        [Tooltip("Размер шкалы ячеек жидкости (масштаб)")]
+        public float focusBarScale = 1.0f;         // 0.5 - 2.5
 
-        [Tooltip("Позиция шкалы фокуса X (от левого края экрана)")]
-        public float focusBarPosX = 18.08f;         // 0 - 600
+        [Tooltip("Позиция шкалы ячеек X (от левого края экрана)")]
+        public float focusBarPosX = 28.0f;         // 0 - 600
 
-        [Tooltip("Позиция шкалы фокуса Y (от верхнего края экрана вниз)")]
-        public float focusBarPosY = 83.43f;         // 0 - 400
+        [Tooltip("Позиция шкалы ячеек Y (от верхнего края экрана вниз)")]
+        public float focusBarPosY = 140.0f;        // 0 - 400
+
+        [Tooltip("Флаг однократной миграции координат от старой горизонтальной полоски фокуса")]
+        public bool liquidGaugeMigrated = false;
 
         [Header("--- Magic Arrow Bar UI ---")]
         [Tooltip("Размер стрелок на лепестках колеса в пикселях")]

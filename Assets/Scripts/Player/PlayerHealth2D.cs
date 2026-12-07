@@ -155,7 +155,13 @@ namespace Combat.Player
 
         public void TakeHit(AttackConfig attack, CombatZone hitZone, Vector2 hitPoint, Vector2 knockbackDirection)
         {
-            if (_isInvulnerable || IsDead) return;
+            if (_movement == null) _movement = GetComponent<PlayerController2D>();
+            if (!IsDead && !Magic.EtherealSpell.IsPlayerEthereal && _movement != null && _movement.IsMobilityInvulnerable)
+            {
+                global::FocusManager.Instance?.NotifyDodge(transform.position);
+                return;
+            }
+            if (_isInvulnerable || IsDead || Magic.EtherealSpell.IsPlayerEthereal || Magic.AnchorRecallSpell.IsPlayerInvulnerableDuringRecall) return;
 
             float damage = attack != null ? attack.damage : 15f;
             Vector2 effectiveKnockbackDir = knockbackDirection;
@@ -204,7 +210,7 @@ namespace Combat.Player
         /// </summary>
         public void TakeDirectDamage(float damage)
         {
-            if (_isInvulnerable || IsDead) return;
+            if (_isInvulnerable || IsDead || Magic.EtherealSpell.IsPlayerEthereal) return;
 
             bool immortal = IsImmortalityActive();
             if (immortal)

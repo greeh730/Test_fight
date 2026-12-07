@@ -73,10 +73,16 @@ namespace Combat
         [SerializeField] private Rigidbody2D rb;
         [SerializeField] private SpriteRenderer sr;
 
-        // Эталонные временные метки для текущих полных анимационных клипов (используются как fallback и для пропорций фаз):
-        // Mid_attack.anim: 61 кадр @ 35 fps = 1.7429s; удар на 48 кадре (1.3714s), активные кадры 48..51 (0.1143s), возврат 52..60 (0.2571s)
-        private const float MidStrikeStartNorm = 48f / 61f;
-        private const float MidStrikeEndNorm = 52f / 61f;
+        [Header("--- Attack Timing Proportions (Normalized 0..1) ---")]
+        [Tooltip("Нормализованное время начала активного удара/выстрела в клипе Mid_attack (для Вовы 48/61, для Лучника 21/38)")]
+        [Range(0.05f, 0.95f)]
+        [SerializeField] private float midStrikeStartNorm = 48f / 61f;
+
+        [Tooltip("Нормализованное время конца активной фазы в клипе Mid_attack (для Вовы 52/61, для Лучника 26/38)")]
+        [Range(0.1f, 0.98f)]
+        [SerializeField] private float midStrikeEndNorm = 52f / 61f;
+
+        // Эталонные временные метки для прочих клипов (fallback):
         private const float MidDefaultLength = 61f / 35f;
 
         // High_attack.anim: 39 кадров @ 30 fps = 1.3000s; удар на 16 кадре (0.5333s), активные кадры 16..18 (0.1000s), возврат 19..38 (0.6667s)
@@ -95,7 +101,7 @@ namespace Combat
         private bool _isHitReaction = false;
         private float _hitReactionTimer = 0f;
 
-        private float _currentAttackStrikeTime = MidDefaultLength * MidStrikeStartNorm;
+        private float _currentAttackStrikeTime = MidDefaultLength * (48f / 61f);
         private float _currentAttackClipLength = MidDefaultLength;
         private string _currentAttackClipName = "Mid_attack";
         private bool _useUniformAttackSpeed = true;
@@ -126,6 +132,10 @@ namespace Combat
                 if (animator == null) animator = gameObject.AddComponent<Animator>();
             }
 
+            if (animatorControllerAsset == null && animator != null && animator.runtimeAnimatorController != null)
+            {
+                animatorControllerAsset = animator.runtimeAnimatorController;
+            }
             if (animatorControllerAsset == null)
             {
 #if UNITY_EDITOR
@@ -212,33 +222,61 @@ namespace Combat
                 return;
             }
 
-            // В воздухе (прыжок на платформу, падение или отталкивание)
+            // В воздухе (прыжок вверх или падение вниз)
             if (!enemyAI.IsGrounded)
             {
-                PlayState("Jump", jumpAnimationSpeed * globalAnimationSpeed);
-                return;
-            }
-
-            // На земле: движение (бег/ходьба) или покой (Idle)
-            float speedX = rb != null ? Mathf.Abs(rb.linearVelocity.x) : 0f;
-            if (speedX > 0.18f && (enemyAI.CurrentState == EnemyState.Chasing || enemyAI.CurrentState == EnemyState.Patrolling))
-            {
-                bool shouldRun = (enemyAI.CurrentState == EnemyState.Chasing && speedX > 2.4f && HasAnimatorState("Run"));
-                if (shouldRun)
+                bool isFalling = rb != null && rb.linearVelocity.y < -0.6f;
+                if (isFalling && HasAnimatorState("Air_Evade"))
                 {
-                    float runSpeed = Mathf.Clamp(speedX / 3.8f, 0.85f, 1.45f) * runAnimationSpeed * globalAnimationSpeed;
-                    PlayState("Run", runSpeed);
+                    PlayState("Air_Evade", jumpAnimationSpeed * globalAnimationSpeed);
                 }
                 else
                 {
-                    // Скорость воспроизведения анимации шагов пропорциональна скорости движения бота
-                    float walkSpeed = Mathf.Clamp(speedX / 2.2f, 0.75f, 1.45f) * walkAnimationSpeed * globalAnimationSpeed;
-                    PlayState("Walk", walkSpeed);
+                    PlayState("Jump", jumpAnimationSpeed * globalAnimationSpeed);
+                }
+                return;
+            }
+
+            // На земле: движение (отступление, патруль, бег, ходьба) или покой (Aim_Hold / Idle)
+            float speedX = rb != null ? Mathf.Abs(rb.linearVelocity.x) : 0f;
+            if (speedX > 0.18f && (enemyAI.CurrentState == EnemyState.Chasing || enemyAI.CurrentState == EnemyState.Patrolling))
+            {
+                if (enemyAI.IsRetreating && HasAnimatorState("Crouch_Run"))
+                {
+                    float crouchSpeed = Mathf.Clamp(speedX / 3.4f, 0.85f, 1.45f) * runAnimationSpeed * globalAnimationSpeed;
+                    PlayState("Crouch_Run", crouchSpeed);
+                }
+                else if (enemyAI.CurrentState == EnemyState.Patrolling && HasAnimatorState("Sheathe_Walk"))
+                {
+                    float patrolWalkSpeed = Mathf.Clamp(speedX / 2.2f, 0.75f, 1.45f) * walkAnimationSpeed * globalAnimationSpeed;
+                    PlayState("Sheathe_Walk", patrolWalkSpeed);
+                }
+                else
+                {
+                    bool shouldRun = (enemyAI.CurrentState == EnemyState.Chasing && speedX > 2.4f && HasAnimatorState("Run"));
+                    if (shouldRun)
+                    {
+                        float runSpeed = Mathf.Clamp(speedX / 3.8f, 0.85f, 1.45f) * runAnimationSpeed * globalAnimationSpeed;
+                        PlayState("Run", runSpeed);
+                    }
+                    else
+                    {
+                        // Скорость воспроизведения анимации шагов пропорциональна скорости движения бота
+                        float walkSpeed = Mathf.Clamp(speedX / 2.2f, 0.75f, 1.45f) * walkAnimationSpeed * globalAnimationSpeed;
+                        PlayState("Walk", walkSpeed);
+                    }
                 }
             }
             else
             {
-                PlayState("Idle", idleAnimationSpeed * globalAnimationSpeed);
+                if (enemyAI.CurrentState == EnemyState.Chasing && HasAnimatorState("Aim_Hold"))
+                {
+                    PlayState("Aim_Hold", idleAnimationSpeed * globalAnimationSpeed);
+                }
+                else
+                {
+                    PlayState("Idle", idleAnimationSpeed * globalAnimationSpeed);
+                }
             }
         }
 
@@ -286,8 +324,8 @@ namespace Combat
                 default:
                     clipName = "Mid_attack";
                     clipLength = GetClipLength(clipName, MidDefaultLength);
-                    strikeStartNorm = MidStrikeStartNorm;
-                    strikeEndNorm = MidStrikeEndNorm;
+                    strikeStartNorm = Mathf.Clamp(midStrikeStartNorm, 0.05f, 0.95f);
+                    strikeEndNorm = Mathf.Clamp(midStrikeEndNorm, strikeStartNorm + 0.02f, 0.98f);
                     break;
             }
         }

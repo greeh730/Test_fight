@@ -12,30 +12,64 @@ namespace Combat.Player
     [AddComponentMenu("Combat/Player/Player Focus Controller")]
     public class PlayerFocusController : MonoBehaviour
     {
-        [Header("--- 1. Шкала фокуса (Resource & Threshold) ---")]
-        [Tooltip("Максимальный объем шкалы фокуса")]
+        [Header("--- 1. Ячейки и жидкость (Единый ресурс) ---")]
+        [Tooltip("Количество ячеек в вертикальной шкале (адаптивно меняется во время игры)")]
+        [Range(1, FocusLiquidSimulation.MaxSupportedCells)]
+        [SerializeField] private int maxCells = 6;
+
+        [Tooltip("Объем жидкости для полного заполнения одной ячейки (100 = 1 ячейка)")]
         [Min(10f)]
-        [SerializeField] private float maxFocus = 100f;
+        [SerializeField] private float unitsPerCell = 100f;
 
-        [Tooltip("Порог шкалы для активации режима фокуса (по умолчанию 100 — требуется полный заряд)")]
-        [Min(1f)]
-        [SerializeField] private float activationThreshold = 100f;
+        [Tooltip("Начальное количество полных фиолетовых ячеек при старте игры")]
+        [Range(0, FocusLiquidSimulation.MaxSupportedCells)]
+        [SerializeField] private int startingFilledCells = 2;
 
-        [Tooltip("Скорость расхода фокуса (единиц в секунду реального времени при замедлении)")]
+        [Tooltip("Стоимость удара фокуса в полных фиолетовых ячейках")]
+        [Min(1)]
+        [SerializeField] private int focusStrikeCellCost = 1;
+
+        [Tooltip("Максимальная длительность прицеливания в фокусе (в сек. реального времени)")]
+        [Range(0.5f, 10f)]
+        [SerializeField] private float maxFocusAimDuration = 3.5f;
+
+        [Header("--- 1b. Награды жидкостью за крутые действия ---")]
         [Min(0f)]
-        [SerializeField] private float focusDrainRate = 20f;
+        [SerializeField] private float focusGainOnKill = 60f;
 
-        [Tooltip("Начальное заполнение шкалы фокуса при старте игры")]
         [Min(0f)]
-        [SerializeField] private float startingFocus = 100f;
+        [SerializeField] private float focusGainOnParry = 45f;
 
-        [Tooltip("Количество фокуса, накапливаемое при успешном ударе мечом")]
+        [Min(0f)]
+        [SerializeField] private float focusGainOnDodge = 35f;
+
+        [Min(0f)]
+        [SerializeField] private float focusGainOnStaminaBreak = 30f;
+
         [Min(0f)]
         [SerializeField] private float focusGainOnHit = 15f;
 
-        [Tooltip("Количество фокуса, накапливаемое при успешном парировании")]
         [Min(0f)]
-        [SerializeField] private float focusGainOnParry = 35f;
+        [SerializeField] private float focusGainOnAirJuggleHit = 22f;
+
+        [Min(0f)]
+        [SerializeField] private float focusGainOnDummyBreak = 50f;
+
+        [Min(0f)]
+        [SerializeField] private float lethalWeakPointBonusLiquid = 25f;
+
+        [Header("--- 1c. Legacy поля (сохранены для совместимости) ---")]
+        [Min(10f)]
+        [SerializeField] private float maxFocus = 600f;
+
+        [Min(1f)]
+        [SerializeField] private float activationThreshold = 100f;
+
+        [Min(0f)]
+        [SerializeField] private float focusDrainRate = 0f;
+
+        [Min(0f)]
+        [SerializeField] private float startingFocus = 200f;
 
         [Header("--- 2. Замедление времени и камера (Slow Motion & Camera) ---")]
         [Tooltip("Степень замедления времени в фокусе (0.05 = 20x замедление, 0.2 = 5x, 1.0 = без замедления)")]
@@ -93,10 +127,22 @@ namespace Combat.Player
         [SerializeField] private float playerHoverRadius = 1.8f;
 
         #region Public Properties
-        public float MaxFocus { get => maxFocus; set => maxFocus = Mathf.Max(1f, value); }
-        public float ActivationThreshold { get => activationThreshold; set => activationThreshold = Mathf.Max(0f, value); }
+        public int MaxCells { get => Mathf.Clamp(maxCells, 1, FocusLiquidSimulation.MaxSupportedCells); set => maxCells = Mathf.Clamp(value, 1, FocusLiquidSimulation.MaxSupportedCells); }
+        public float UnitsPerCell { get => Mathf.Max(10f, unitsPerCell); set => unitsPerCell = Mathf.Max(10f, value); }
+        public int StartingFilledCells { get => Mathf.Clamp(startingFilledCells, 0, MaxCells); set => startingFilledCells = Mathf.Clamp(value, 0, MaxCells); }
+        public int FocusStrikeCellCost { get => Mathf.Clamp(focusStrikeCellCost, 1, MaxCells); set => focusStrikeCellCost = Mathf.Clamp(value, 1, MaxCells); }
+        public float MaxFocusAimDuration { get => Mathf.Max(0.5f, maxFocusAimDuration); set => maxFocusAimDuration = Mathf.Max(0.5f, value); }
+        public float FocusGainOnKill { get => focusGainOnKill; set => focusGainOnKill = Mathf.Max(0f, value); }
+        public float FocusGainOnDodge { get => focusGainOnDodge; set => focusGainOnDodge = Mathf.Max(0f, value); }
+        public float FocusGainOnStaminaBreak { get => focusGainOnStaminaBreak; set => focusGainOnStaminaBreak = Mathf.Max(0f, value); }
+        public float FocusGainOnAirJuggleHit { get => focusGainOnAirJuggleHit; set => focusGainOnAirJuggleHit = Mathf.Max(0f, value); }
+        public float FocusGainOnDummyBreak { get => focusGainOnDummyBreak; set => focusGainOnDummyBreak = Mathf.Max(0f, value); }
+        public float LethalWeakPointBonusLiquid { get => lethalWeakPointBonusLiquid; set => lethalWeakPointBonusLiquid = Mathf.Max(0f, value); }
+
+        public float MaxFocus { get => MaxCells * UnitsPerCell; set => maxFocus = Mathf.Max(1f, value); }
+        public float ActivationThreshold { get => FocusStrikeCellCost * UnitsPerCell; set => activationThreshold = Mathf.Max(0f, value); }
         public float FocusDrainRate { get => focusDrainRate; set => focusDrainRate = Mathf.Max(0f, value); }
-        public float StartingFocus { get => startingFocus; set => startingFocus = value; }
+        public float StartingFocus { get => StartingFilledCells * UnitsPerCell; set => startingFocus = value; }
         public float FocusGainOnHit { get => focusGainOnHit; set => focusGainOnHit = Mathf.Max(0f, value); }
         public float FocusGainOnParry { get => focusGainOnParry; set => focusGainOnParry = Mathf.Max(0f, value); }
         public float TimeScaleInFocus { get => timeScaleInFocus; set => timeScaleInFocus = Mathf.Clamp(value, 0.01f, 1f); }
@@ -122,22 +168,21 @@ namespace Combat.Player
         private void Start()
         {
             ApplyToManager();
-            if (FocusManager.Instance != null && startingFocus > 0f)
+            if (FocusManager.Instance != null)
             {
-                FocusManager.Instance.SetFocus(Mathf.Min(startingFocus, maxFocus));
+                FocusManager.Instance.SetFocus(StartingFilledCells * UnitsPerCell, instantVisual: true);
             }
         }
 
         private void OnValidate()
         {
-            if (activationThreshold > maxFocus)
-            {
-                activationThreshold = maxFocus;
-            }
-            if (startingFocus > maxFocus)
-            {
-                startingFocus = maxFocus;
-            }
+            maxCells = Mathf.Clamp(maxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+            unitsPerCell = Mathf.Max(10f, unitsPerCell);
+            startingFilledCells = Mathf.Clamp(startingFilledCells, 0, maxCells);
+            focusStrikeCellCost = Mathf.Clamp(focusStrikeCellCost, 1, maxCells);
+            maxFocus = maxCells * unitsPerCell;
+            activationThreshold = focusStrikeCellCost * unitsPerCell;
+            startingFocus = startingFilledCells * unitsPerCell;
 
             if (Application.isPlaying && FocusManager.Instance != null)
             {

@@ -33,6 +33,7 @@ namespace Combat.UI
         [Header("--- Combat & Hitboxes UI ---")]
         [SerializeField] private Toggle showHitboxesToggle;
         [SerializeField] private Toggle immortalOneHpToggle;
+        [SerializeField] private Toggle glitchDashToggle;
 
         [Header("--- Arche Particles Test UI ---")]
         [SerializeField] private GameObject archeParticlePrefab;
@@ -145,8 +146,50 @@ namespace Combat.UI
 
             EnsureImmortalityToggle();
             EnsureArcheTestControls();
+            EnsureGlitchDashToggleExists();
             SetupControlListeners();
             InitializeAllToggleStyles();
+        }
+
+        private void EnsureGlitchDashToggleExists()
+        {
+            if (glitchDashToggle != null || settingsPanel == null) return;
+
+            var combatCol = settingsPanel.transform.Find("SettingsWindow/Body/ColCombat");
+            if (combatCol == null) return;
+
+            var existing = combatCol.Find("GlitchDashToggle");
+            if (existing != null)
+            {
+                glitchDashToggle = existing.GetComponent<Toggle>();
+                return;
+            }
+
+            if (showHitboxesToggle == null) return;
+
+            var cloneObj = Instantiate(showHitboxesToggle.gameObject, combatCol);
+            cloneObj.name = "GlitchDashToggle";
+
+            var rt = cloneObj.GetComponent<RectTransform>();
+            var srcRt = showHitboxesToggle.GetComponent<RectTransform>();
+            if (rt != null && srcRt != null)
+            {
+                rt.anchoredPosition = new Vector2(srcRt.anchoredPosition.x, srcRt.anchoredPosition.y - 34f);
+            }
+
+            var toggle = cloneObj.GetComponent<Toggle>();
+            if (toggle != null)
+            {
+                toggle.onValueChanged = new Toggle.ToggleEvent();
+            }
+
+            var lbl = cloneObj.GetComponentInChildren<Text>();
+            if (lbl != null)
+            {
+                lbl.text = "Глюк-дэш (телепорт)";
+            }
+
+            glitchDashToggle = toggle;
         }
 
         public void OnSaveAndCloseClicked()
@@ -309,6 +352,11 @@ namespace Combat.UI
                 showHitboxesToggle.onValueChanged.AddListener(OnShowHitboxesChanged);
             }
 
+            if (glitchDashToggle != null)
+            {
+                glitchDashToggle.onValueChanged.AddListener(OnGlitchDashChanged);
+            }
+
             if (immortalOneHpToggle != null)
             {
                 immortalOneHpToggle.onValueChanged.AddListener(OnImmortalOneHpChanged);
@@ -454,6 +502,12 @@ namespace Combat.UI
                 {
                     showHitboxesToggle.isOn = data.showHitboxes;
                     UpdateToggleVisuals(showHitboxesToggle, data.showHitboxes);
+                }
+
+                if (glitchDashToggle != null)
+                {
+                    glitchDashToggle.isOn = data.useGlitchDash;
+                    UpdateToggleVisuals(glitchDashToggle, data.useGlitchDash);
                 }
 
                 if (immortalOneHpToggle != null)
@@ -649,6 +703,13 @@ namespace Combat.UI
             if (_isUpdatingUI) return;
             UpdateToggleVisuals(showHitboxesToggle, val);
             CommitChange(s => s.showHitboxes = val);
+        }
+
+        private void OnGlitchDashChanged(bool val)
+        {
+            if (_isUpdatingUI) return;
+            UpdateToggleVisuals(glitchDashToggle, val);
+            CommitChange(s => s.useGlitchDash = val);
         }
 
         private void OnImmortalOneHpChanged(bool val)
@@ -974,6 +1035,7 @@ namespace Combat.UI
             var data = GetCurrentData();
             if (muteAudioToggle != null) UpdateToggleVisuals(muteAudioToggle, data.isMuted);
             if (showHitboxesToggle != null) UpdateToggleVisuals(showHitboxesToggle, data.showHitboxes);
+            if (glitchDashToggle != null) UpdateToggleVisuals(glitchDashToggle, data.useGlitchDash);
             if (immortalOneHpToggle != null) UpdateToggleVisuals(immortalOneHpToggle, data.immortalOneHp);
             if (showWheelToggle != null) UpdateToggleVisuals(showWheelToggle, data.showFencingWheel);
             if (enableDeadZoneToggle != null) UpdateToggleVisuals(enableDeadZoneToggle, data.enableDeadZone);
@@ -1163,6 +1225,22 @@ namespace Combat.UI
 
                 // Большая стрелка-указатель
                 EnsureTutorialArrow(colFencing);
+
+                // Показываем переключатель Глюк-дэша под карточкой колеса и в упрощённом виде
+                if (glitchDashToggle != null)
+                {
+                    glitchDashToggle.transform.SetParent(colFencing, false);
+                    glitchDashToggle.gameObject.SetActive(true);
+                    var gRt = glitchDashToggle.GetComponent<RectTransform>();
+                    if (gRt != null)
+                    {
+                        gRt.anchorMin = new Vector2(0f, 1f);
+                        gRt.anchorMax = new Vector2(1f, 1f);
+                        gRt.pivot = new Vector2(0.5f, 1f);
+                        gRt.anchoredPosition = new Vector2(0f, -210f);
+                        gRt.sizeDelta = new Vector2(-20f, 34f);
+                    }
+                }
             }
         }
 

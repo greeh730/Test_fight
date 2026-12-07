@@ -154,12 +154,20 @@ namespace Combat.Tutorial
 
         private void Update()
         {
-            // Начиная со встречи со скелетом Вовой шкала фокуса всегда должна быть разблокирована и видна в UI
-            if (currentPhase >= TutorialPhase.EnterVovaArena && currentPhase <= TutorialPhase.CompleteAndExit)
+            // Начиная с обучения Архе/Фокусу вертикальная шкала ячеек видна в UI
+            if (currentPhase >= TutorialPhase.ArcheStancePrompt && currentPhase <= TutorialPhase.CompleteAndExit)
             {
                 if (focusUI != null && !focusUI.gameObject.activeSelf)
                 {
                     UnlockAndShowFocusUI();
+                }
+            }
+
+            if (currentPhase == TutorialPhase.ArcheCastTask && !hasArcheHitDummy && FocusManager.Instance != null)
+            {
+                if (!FocusManager.Instance.HasCells(1))
+                {
+                    FocusManager.Instance.EnsureMinimumCells(1, instantVisual: false);
                 }
             }
 
@@ -839,13 +847,6 @@ namespace Combat.Tutorial
                     focusUI.gameObject.SetActive(true);
                 }
                 focusUI.ApplyCurrentSettings();
-
-                float targetScale = 1.91f;
-                if (Combat.Settings.CombatSettingsManager.Instance != null && Combat.Settings.CombatSettingsManager.Instance.CurrentSettings != null)
-                {
-                    targetScale = Mathf.Max(1.91f, Combat.Settings.CombatSettingsManager.Instance.CurrentSettings.focusBarScale);
-                }
-                focusUI.transform.localScale = Vector3.one * targetScale;
             }
 
             if (_caps != null)
@@ -855,10 +856,10 @@ namespace Combat.Tutorial
 
             if (FocusManager.Instance != null)
             {
-                FocusManager.Instance.RestoreFocusToFull();
+                FocusManager.Instance.EnsureMinimumCells(2, instantVisual: true);
             }
 
-            Debug.Log("<color=#00FFAA><b>[TutorialManager]</b></color> Стойка фокуса добавлена в UI слева сверху!");
+            Debug.Log("<color=#00FFAA><b>[TutorialManager]</b></color> Вертикальная шкала ячеек добавлена в UI слева!");
         }
 
         // ==========================================

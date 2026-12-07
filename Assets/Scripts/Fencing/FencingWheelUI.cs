@@ -37,6 +37,9 @@ namespace Fencing
         private CanvasGroup canvasGroup;
 
         [Header("Стрелки на лепестках колеса (Магическая стойка)")]
+        [Tooltip("Показывать ли устаревшие стрелки направлений на лепестках в магической стойке")]
+        [SerializeField] private bool showLegacyDirectionArrowsOnWheel = false;
+
         [Tooltip("Размер иконки стрелки на лепестке колеса в пикселях")]
         [SerializeField] private float arrowIconSize = 48f;
 
@@ -84,6 +87,24 @@ namespace Fencing
         private float flashTimer = 0f;
         private AttackDirection lastAttackDirection = AttackDirection.None;
         private readonly List<Text> directionLabels = new List<Text>();
+        private Coroutine _comboFlashRoutine;
+        private Magic.PlayerMagicManager _cachedMagicManager;
+
+        private bool ShouldShowMagicBar(bool isMagicStance)
+        {
+            if (Combat.Tutorial.PlayerCapabilityController.Instance != null &&
+                !Combat.Tutorial.PlayerCapabilityController.Instance.CanCastMagic)
+            {
+                return false;
+            }
+            if (!showBarOnlyInMagicStance || isMagicStance) return true;
+
+            if (_cachedMagicManager == null)
+            {
+                _cachedMagicManager = FindAnyObjectByType<Magic.PlayerMagicManager>();
+            }
+            return _cachedMagicManager != null && !_cachedMagicManager.RequireMagicStance;
+        }
 
         private static readonly Dictionary<AttackDirection, Sprite> cachedArrowSprites = new Dictionary<AttackDirection, Sprite>();
 
@@ -320,7 +341,7 @@ namespace Fencing
                 if (magicArrowBar != null && wheel != null)
                 {
                     bool isMagic = (wheel.CurrentStance == StanceType.Magic);
-                    magicArrowBar.gameObject.SetActive(!showBarOnlyInMagicStance || isMagic);
+                    magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
                 }
                 return;
             }
@@ -353,7 +374,7 @@ namespace Fencing
             if (magicArrowBar != null && wheel != null)
             {
                 bool isMagic = (wheel.CurrentStance == StanceType.Magic);
-                magicArrowBar.gameObject.SetActive(!showBarOnlyInMagicStance || isMagic);
+                magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
             }
         }
 
@@ -376,6 +397,12 @@ namespace Fencing
             if (Combat.Settings.CombatSettingsManager.Instance != null)
             {
                 ApplySettings(Combat.Settings.CombatSettingsManager.Instance.CurrentSettings);
+            }
+
+            var magicMgr = FindAnyObjectByType<Magic.PlayerMagicManager>();
+            if (magicMgr != null)
+            {
+                magicMgr.RefreshAllVisuals();
             }
         }
 
@@ -433,12 +460,12 @@ namespace Fencing
                 }
             }
 
-            // Стрелки отображаются ТОЛЬКО в магической стойке
+            // Стрелки отображаются ТОЛЬКО если включены устаревшие стрелки на колесе
             for (int i = 0; i < arrowIcons.Count; i++)
             {
                 if (arrowIcons[i] != null)
                 {
-                    arrowIcons[i].gameObject.SetActive(isMagic);
+                    arrowIcons[i].gameObject.SetActive(isMagic && showLegacyDirectionArrowsOnWheel);
                 }
             }
 
@@ -453,7 +480,7 @@ namespace Fencing
             // Пустая строка над колесом
             if (magicArrowBar != null)
             {
-                magicArrowBar.gameObject.SetActive(!showBarOnlyInMagicStance || isMagic);
+                magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
             }
         }
 
@@ -471,7 +498,7 @@ namespace Fencing
 
             if (magicArrowBar != null)
             {
-                bool targetBarActive = (!showBarOnlyInMagicStance || isMagic);
+                bool targetBarActive = ShouldShowMagicBar(isMagic);
                 if (magicArrowBar.gameObject.activeSelf != targetBarActive)
                 {
                     magicArrowBar.gameObject.SetActive(targetBarActive);
@@ -507,13 +534,14 @@ namespace Fencing
                 wheelGraphic.UpdateOrbState(normalizedPos, hovered, lastAttackDirection, flashTimer);
             }
 
-            // 5. Интерактивная подсветка и масштабирование стрелок на лепестках колеса (ТОЛЬКО в стойке магии, цвет ВСЕГДА белый)
+            // 5. Интерактивная подсветка и масштабирование стрелок на лепестках колеса
+            bool showWheelArrows = isMagic && showLegacyDirectionArrowsOnWheel;
             for (int i = 0; i < arrowIcons.Count && i < wheel.AttackSectors.Count; i++)
             {
                 var arrowImg = arrowIcons[i];
                 if (arrowImg == null) continue;
 
-                if (!isMagic)
+                if (!showWheelArrows)
                 {
                     if (arrowImg.gameObject.activeSelf) arrowImg.gameObject.SetActive(false);
                     continue;
@@ -654,7 +682,11 @@ namespace Fencing
             if (ActiveSpell != null)
             {
                 ActiveSpell.ApplySpellTheme(this);
-                ActiveSpell.UpdateSlotsUI();
+                var magicMgr = FindAnyObjectByType<Magic.PlayerMagicManager>();
+                if (magicMgr == null)
+                {
+                    ActiveSpell.UpdateSlotsUI();
+                }
             }
 
             // 4. Индикатор шарика (яркая светящаяся точка)
@@ -798,7 +830,7 @@ namespace Fencing
             CreateSpellIconBadge(barObj.transform);
 
             bool isMagic = (wheel != null && wheel.CurrentStance == StanceType.Magic);
-            magicArrowBar.gameObject.SetActive(!showBarOnlyInMagicStance || isMagic);
+            magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
 
             if (ActiveSpell != null)
             {
@@ -949,6 +981,163 @@ namespace Fencing
                         iconImg.color = Color.white;
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Обновляет панель над колесом под новую систему категорий (Урон/Контроль/Мобильность) и клавиш Q/E/R + ПКМ.
+        /// </summary>
+        public void UpdateMagicComboDisplay(
+            Magic.MagicCategory category,
+            IReadOnlyList<Magic.MagicRuneKey> enteredKeys,
+            Magic.BaseMagicSpell primarySpell,
+            Magic.BaseMagicSpell matchedSpell,
+            bool isLockedOut,
+            float lockoutRemaining)
+        {
+            if (magicArrowBar == null)
+            {
+                var t = transform.Find("MagicArrowBar");
+                if (t == null) t = transform.Find("MagicRuneBar");
+                if (t != null) magicArrowBar = t.GetComponent<RectTransform>();
+            }
+            if (magicArrowBar == null) return;
+
+            Color borderCol = Magic.MagicCategoryUtility.GetCardBorderColor(category);
+            Color accentCol = Magic.MagicCategoryUtility.GetCardAccentColor(category);
+            Color fillCol = Magic.MagicCategoryUtility.GetCardFillColor(category);
+            Magic.BaseMagicSpell displaySpell = matchedSpell != null ? matchedSpell : primarySpell;
+            Sprite iconSprite = displaySpell != null ? displaySpell.SpellIcon : null;
+
+            if (isLockedOut)
+            {
+                SetSpellTheme(iconSprite, new Color(0.45f, 0.45f, 0.5f, 0.7f), accentCol, new Color(0.06f, 0.06f, 0.08f, 0.85f));
+                SetBarAppearance(new Color(0.45f, 0.45f, 0.5f, 0.7f), new Color(0.06f, 0.06f, 0.08f, 0.85f), 0.75f);
+            }
+            else if (_comboFlashRoutine == null)
+            {
+                SetSpellTheme(iconSprite, borderCol, accentCol, fillCol);
+                SetBarAppearance(borderCol, fillCol, 1f);
+            }
+
+            Transform container = ArrowSlotsContainer;
+            if (container == null) return;
+
+            var hlg = container.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+            {
+                hlg.childAlignment = TextAnchor.MiddleCenter;
+                hlg.spacing = 6f;
+                hlg.childControlWidth = false;
+                hlg.childControlHeight = false;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+            }
+
+            for (int i = container.childCount - 1; i >= 0; i--)
+            {
+                Transform child = container.GetChild(i);
+                if (Application.isPlaying) Destroy(child.gameObject);
+                else DestroyImmediate(child.gameObject);
+            }
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            string catName = Magic.MagicCategoryUtility.GetDisplayName(category);
+
+            if (isLockedOut)
+            {
+                CreateComboBadge(container, font, $"{catName}  |  КД {lockoutRemaining:F1}с", 180f, 30f,
+                    new Color(0.28f, 0.08f, 0.08f, 0.9f), new Color(1f, 0.4f, 0.4f, 1f), 13);
+            }
+            else if (enteredKeys == null || enteredKeys.Count == 0)
+            {
+                string hint = Magic.PlayerMagicManager.ActiveInstance != null
+                    ? Magic.PlayerMagicManager.ActiveInstance.GetCategoryComboHint(category)
+                    : "";
+                if (string.IsNullOrEmpty(hint) && primarySpell != null) hint = primarySpell.GetComboDisplayString();
+                CreateComboBadge(container, font, $"{catName}: {hint}", 220f, 30f,
+                    new Color(fillCol.r * 1.4f, fillCol.g * 1.4f, fillCol.b * 1.4f, 0.75f), accentCol, 12);
+            }
+            else
+            {
+                for (int i = 0; i < enteredKeys.Count; i++)
+                {
+                    string lbl = Magic.MagicCategoryUtility.GetRuneLabel(enteredKeys[i]);
+                    Color badgeBg = matchedSpell != null
+                        ? new Color(0.12f, 0.45f, 0.22f, 0.96f)
+                        : new Color(borderCol.r * 0.35f, borderCol.g * 0.35f, borderCol.b * 0.35f, 0.95f);
+                    Color textCol = matchedSpell != null ? new Color(0.55f, 1f, 0.7f, 1f) : Color.white;
+                    CreateComboBadge(container, font, lbl, 30f, 30f, badgeBg, textCol, 16);
+                }
+
+                if (matchedSpell != null)
+                {
+                    CreateComboBadge(container, font, "ПКМ", 52f, 30f,
+                        new Color(0.15f, 0.55f, 0.25f, 0.98f), new Color(0.85f, 1f, 0.9f, 1f), 13);
+                }
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(container.GetComponent<RectTransform>());
+        }
+
+        private static void CreateComboBadge(Transform parent, Font font, string text, float width, float height, Color bgColor, Color textColor, int fontSize)
+        {
+            GameObject badgeObj = new GameObject("ComboBadge", typeof(RectTransform), typeof(Image));
+            badgeObj.transform.SetParent(parent, false);
+
+            RectTransform rt = badgeObj.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(width, height);
+
+            Image bgImg = badgeObj.GetComponent<Image>();
+            bgImg.color = bgColor;
+            bgImg.raycastTarget = false;
+
+            GameObject txtObj = new GameObject("Text", typeof(RectTransform), typeof(Text), typeof(Outline));
+            txtObj.transform.SetParent(badgeObj.transform, false);
+
+            RectTransform txtRt = txtObj.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            Text txt = txtObj.GetComponent<Text>();
+            txt.font = font;
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyle.Bold;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = textColor;
+            txt.text = text;
+            txt.raycastTarget = false;
+
+            Outline outline = txtObj.GetComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            outline.effectDistance = new Vector2(1f, -1f);
+        }
+
+        public void FlashComboResult(bool success)
+        {
+            if (!gameObject.activeInHierarchy) return;
+            if (_comboFlashRoutine != null) StopCoroutine(_comboFlashRoutine);
+            _comboFlashRoutine = StartCoroutine(FlashComboResultRoutine(success));
+        }
+
+        private System.Collections.IEnumerator FlashComboResultRoutine(bool success)
+        {
+            Color border = success ? new Color(0.2f, 1.0f, 0.4f, 1f) : new Color(1.0f, 0.2f, 0.25f, 1f);
+            Color fill = success ? new Color(0.04f, 0.28f, 0.10f, 0.96f) : new Color(0.35f, 0.05f, 0.08f, 0.96f);
+            SetBarAppearance(border, fill, 1f);
+            yield return new WaitForSeconds(0.28f);
+            _comboFlashRoutine = null;
+
+            var magicMgr = FindAnyObjectByType<Magic.PlayerMagicManager>();
+            if (magicMgr != null)
+            {
+                magicMgr.RefreshAllVisuals();
+            }
+            else
+            {
+                ResetBarAppearance();
             }
         }
 

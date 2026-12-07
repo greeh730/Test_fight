@@ -442,6 +442,10 @@ namespace Combat.Editor
             CreateToggleItem("ShowHitboxes", parent,
                 "Показывать хитбоксы", true, ref yPos, toggleGap);
 
+            // Заменить дэш на Глюк-дэш
+            CreateToggleItem("GlitchDash", parent,
+                "Глюк-дэш (телепорт)", false, ref yPos, toggleGap);
+
             // Подсказка
             var infoText = CreateText("HitboxInfoText", parent,
                 "Видимость коллайдеров\nдля отладки.", 9, FontStyle.Italic,
@@ -710,6 +714,13 @@ namespace Combat.Editor
         {
             var so = new SerializedObject(ui);
 
+            // Автоматически определяем режим обучения по наличию TutorialManager в сцене
+            var isTutProp = so.FindProperty("isTutorialMode");
+            if (isTutProp != null)
+            {
+                isTutProp.boolValue = (Object.FindAnyObjectByType<Combat.Tutorial.TutorialManager>(FindObjectsInactive.Include) != null);
+            }
+
             // 1. Windows & Hotkeys
             so.FindProperty("settingsPanel").objectReferenceValue = panelObj;
             so.FindProperty("panelCanvasGroup").objectReferenceValue = panelObj.GetComponent<CanvasGroup>();
@@ -857,6 +868,9 @@ namespace Combat.Editor
 
                 var hitToggle = combatCol.Find("ShowHitboxesToggle");
                 if (hitToggle != null) so.FindProperty("showHitboxesToggle").objectReferenceValue = hitToggle.GetComponent<Toggle>();
+
+                var glitchToggle = combatCol.Find("GlitchDashToggle");
+                if (glitchToggle != null) so.FindProperty("glitchDashToggle").objectReferenceValue = glitchToggle.GetComponent<Toggle>();
             }
 
             so.ApplyModifiedProperties();

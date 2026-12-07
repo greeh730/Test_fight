@@ -47,17 +47,17 @@ namespace Combat
     public class EnemyAIController2D : MonoBehaviour, ICombatEntity2D
     {
         [Header("--- Health & Defense ---")]
-        [SerializeField] private float maxHealth = 250f;
-        [SerializeField] private float currentHealth = 250f;
+        [SerializeField] protected float maxHealth = 250f;
+        [SerializeField] protected float currentHealth = 250f;
         [SerializeField] private float resetHealthDelay = 3.5f;
 
         [Header("--- Stamina & Poise System ---")]
-        [SerializeField] private float maxStamina = 135f;
-        [SerializeField] private float currentStamina = 135f;
+        [SerializeField] protected float maxStamina = 135f;
+        [SerializeField] protected float currentStamina = 135f;
         [Tooltip("Множитель урона по стамине при обычных ударах")]
         [SerializeField] private float staminaDrainMultiplier = 1.0f;
         [Tooltip("Длительность оглушения при полном истощении стамины (сек)")]
-        [SerializeField] private float staminaBreakStunDuration = 1.5f;
+        [SerializeField] protected float staminaBreakStunDuration = 1.5f;
         [Tooltip("Задержка без получения урона до начала регенерации стамины (> 10 сек для джаггл-комбо)")]
         [SerializeField] private float staminaRegenIdleDelay = 11.0f;
         [Tooltip("Скорость восстановления стамины в секунду")]
@@ -74,7 +74,7 @@ namespace Combat
         [SerializeField] private float stunDurationMultAtZeroStamina = 1.5f;
 
         [Header("--- UI & Visuals ---")]
-        [SerializeField] private EnemyStaminaBar2D staminaBar;
+        [SerializeField] protected EnemyStaminaBar2D staminaBar;
 
         [Header("--- Death & Respawn Settings ---")]
         [Tooltip("Если включено (галочка), враг погибает при HP <= 0. Если выключено — враг бессмертен.")]
@@ -91,7 +91,7 @@ namespace Combat
 
         [Header("--- Arche Currency Drop ---")]
         [Tooltip("Префаб частицы Архе, выпадающей при смерти врага")]
-        [SerializeField] private GameObject archeParticlePrefab;
+        [SerializeField] protected GameObject archeParticlePrefab;
         [SerializeField, Min(0)] private int archeDropCount = 5;
         [SerializeField] private Vector2 archeHorizontalSpeedRange = new Vector2(2.0f, 5.2f);
         [SerializeField] private Vector2 archeVerticalSpeedRange = new Vector2(4.6f, 7.6f);
@@ -100,18 +100,18 @@ namespace Combat
 
         [Header("--- Vision & Detection (FOV) ---")]
         [Tooltip("Дистанция обнаружения игрока (радиус обзора)")]
-        [SerializeField] private float detectionRange = 9.0f;
+        [SerializeField] protected float detectionRange = 9.0f;
         [Tooltip("Дистанция потери цели")]
-        [SerializeField] private float loseTargetRange = 13.0f;
+        [SerializeField] protected float loseTargetRange = 13.0f;
         [Tooltip("Слои препятствий для проверки прямой видимости")]
-        [SerializeField] private LayerMask visionObstacleLayers = 0;
+        [SerializeField] protected LayerMask visionObstacleLayers = 0;
 
         [Header("--- Patrol & Fog Reaction ---")]
         [Tooltip("Разрешить врагу патрулировать территорию при потере игрока или в покое")]
-        [SerializeField] private bool enablePatrol = true;
+        [SerializeField] protected bool enablePatrol = true;
 
         [Tooltip("Скорость передвижения при патрулировании")]
-        [SerializeField] private float patrolSpeed = 1.9f;
+        [SerializeField] protected float patrolSpeed = 1.9f;
 
         [Tooltip("Радиус патрулирования вокруг якорной точки (м)")]
         [SerializeField] private float patrolRadius = 4.0f;
@@ -124,17 +124,17 @@ namespace Combat
         private float _patrolDirection = -1f;
 
         [Header("--- Movement & Jumping ---")]
-        [SerializeField] private float moveSpeed = 3.6f;
+        [SerializeField] protected float moveSpeed = 3.6f;
         [Tooltip("Сила прыжка врага на платформы и к игроку")]
-        [SerializeField] private float jumpForce = 14.8f;
+        [SerializeField] protected float jumpForce = 14.8f;
         [Tooltip("Кулдаун между прыжками врага (сек)")]
         [SerializeField] private float jumpCooldown = 0.85f;
         [Tooltip("Слои земли и платформ для прыжков")]
-        [SerializeField] private LayerMask groundLayer = ~0;
+        [SerializeField] protected LayerMask groundLayer = ~0;
 
         [Header("--- 2D NavMesh (NavMeshPlus) ---")]
         [Tooltip("Использовать 2D Unity NavMesh (NavMeshPlus) вместо PlatformNavGraph2D")]
-        [SerializeField] private bool useNavMesh = true;
+        [SerializeField] protected bool useNavMesh = true;
 
         [Header("--- Navigation & Pathfinding ---")]
         [Tooltip("Использовать умную навигацию по графу платформ (A*)")]
@@ -148,7 +148,7 @@ namespace Combat
 
         [Header("--- Tactical & Flanking Coordination ---")]
         [Tooltip("Включить тактическое окружение игрока (один спереди, другой заходит сзади/с фланга)")]
-        [SerializeField] private bool enableFlanking = true;
+        [SerializeField] protected bool enableFlanking = true;
 
         [Tooltip("Множитель скорости при обходе с фланга")]
         [SerializeField] private float flankSpeedMultiplier = 1.18f;
@@ -171,22 +171,22 @@ namespace Combat
         [SerializeField] private float attackAnimationSpeed = 1.0f;
 
         [Tooltip("Дистанция до игрока для начала замаха")]
-        [SerializeField] private float attackRange = 2.05f;
+        [SerializeField] protected float attackRange = 2.05f;
 
         [Tooltip("Длительность фазы замаха (телеграфа) при выключенной синхронизации")]
-        [SerializeField] private float telegraphDuration = 0.70f;
+        [SerializeField] protected float telegraphDuration = 0.70f;
 
         [Tooltip("Длительность активной фазы удара при выключенной синхронизации")]
-        [SerializeField] private float activeStrikeDuration = 0.15f;
+        [SerializeField] protected float activeStrikeDuration = 0.15f;
 
         [Tooltip("Длительность задержки восстановления после удара при выключенной синхронизации")]
-        [SerializeField] private float recoveryDuration = 0.55f;
+        [SerializeField] protected float recoveryDuration = 0.55f;
 
         [Tooltip("Урон прямого удара врага")]
-        [SerializeField] private float attackDamage = 28f;
+        [SerializeField] protected float attackDamage = 28f;
 
         [Tooltip("Импульс отталкивания игрока при попадании врага")]
-        [SerializeField] private Vector2 knockbackToPlayer = new Vector2(7f, 3.5f);
+        [SerializeField] protected Vector2 knockbackToPlayer = new Vector2(7f, 3.5f);
 
         [Tooltip("Импульс выпада врага вперед при ударе")]
         [SerializeField] private float strikeLungeForce = 2.2f;
@@ -230,29 +230,30 @@ namespace Combat
         [SerializeField] private Vector2 lowHitboxSize = new Vector2(1.50f, 0.38f);
 
         [Header("--- Visuals & Face ---")]
-        [SerializeField] private Color normalColor = Color.white; // Чистый белый для детального спрайта
+        [SerializeField] protected Color normalColor = Color.white; // Чистый белый для детального спрайта
         [SerializeField] private Color stunColor = new Color(1f, 0.88f, 0.25f, 1f);     // Желто-золотой при стане
         [SerializeField] private Color flashColor = new Color(1f, 0.22f, 0.22f, 1f);
         [SerializeField] private Transform faceTransform;
 
         [Header("--- Components & Visualizer ---")]
-        [SerializeField] private EnemyTelegraphVisualizer2D telegraphVisualizer;
-        [SerializeField] private EnemyAnimationController2D animationController;
+        [SerializeField] protected EnemyTelegraphVisualizer2D telegraphVisualizer;
+        [SerializeField] protected EnemyAnimationController2D animationController;
         [SerializeField] private Fencing.SwordSlashVFX slashVfx;
 
         // State
-        public EnemyState CurrentState { get; private set; } = EnemyState.Idle;
+        public EnemyState CurrentState { get; protected set; } = EnemyState.Idle;
         public EnemyAnimationController2D AnimationController => animationController;
         public float CurrentHealth => currentHealth;
         public float MaxHealth => maxHealth;
         public float FacingDirection { get; private set; } = -1f;
+        public virtual bool IsRetreating => false;
         public bool CanDie { get => canDie; set => canDie = value; }
         public bool RespawnOnDeath { get => respawnOnDeath; set => respawnOnDeath = value; }
         public bool IsDead => CurrentState == EnemyState.Dead;
         public bool IsStunned => CurrentState == EnemyState.Stunned;
 
         [Header("--- Procedural Personality Profile ---")]
-        [SerializeField] private Combat.ProceduralGeneration.EnemyPersonalityProfile personalityProfile;
+        [SerializeField] protected Combat.ProceduralGeneration.EnemyPersonalityProfile personalityProfile;
         public Combat.ProceduralGeneration.EnemyPersonalityProfile PersonalityProfile => personalityProfile;
         private bool _isDroppingOffLedge = false;
         private float _trapperPlaceTimer = 3.5f;
@@ -293,8 +294,8 @@ namespace Combat
         }
 
         // Границы боевого сектора арены
-        private float _minSectorX = float.MinValue;
-        private float _maxSectorX = float.MaxValue;
+        protected float _minSectorX = float.MinValue;
+        protected float _maxSectorX = float.MaxValue;
 
         public void SetSectorBounds(float minX, float maxX)
         {
@@ -320,6 +321,10 @@ namespace Combat
         public event System.Action OnTelegraphStarted;
         public event System.Action OnActiveStrike;
 
+        protected void NotifyTelegraphStarted() => OnTelegraphStarted?.Invoke();
+        protected void NotifyActiveStrike() => OnActiveStrike?.Invoke();
+        protected virtual void OnAttackInterrupted() { }
+
         public void ForceTelegraphAttack()
         {
             StartTelegraphAttack();
@@ -328,25 +333,25 @@ namespace Combat
         private static readonly List<EnemyAIController2D> _activeEnemies = new List<EnemyAIController2D>();
         public static IReadOnlyList<EnemyAIController2D> ActiveEnemies => _activeEnemies;
 
-        private void OnEnable()
+        protected virtual void OnEnable()
         {
             CombatTargetResolver.Register(this);
             if (!_activeEnemies.Contains(this)) _activeEnemies.Add(this);
         }
 
-        private void OnDisable()
+        protected virtual void OnDisable()
         {
             Time.timeScale = 1.0f;
             CombatTargetResolver.Unregister(this);
             _activeEnemies.Remove(this);
         }
 
-        private Transform _playerTransform;
-        private PlayerHealth2D _playerHealth;
-        private Rigidbody2D _rb;
-        private Collider2D _col;
-        private SpriteRenderer _sr;
-        private Coroutine _stateRoutine;
+        protected Transform _playerTransform;
+        protected PlayerHealth2D _playerHealth;
+        protected Rigidbody2D _rb;
+        protected Collider2D _col;
+        protected SpriteRenderer _sr;
+        protected Coroutine _stateRoutine;
         private Coroutine _flashRoutine;
         private Coroutine _hitstopRoutine;
         private Coroutine _respawnRoutine;
@@ -356,8 +361,9 @@ namespace Combat
         private Vector3 _faceBaseLocalPos = new Vector3(0.16f, 0.14f, 0f);
         private Vector3 _faceBaseLocalScale = new Vector3(0.45f, 0.26f, 1f);
         private float _lastHitTime;
-        private float _hitstunTimer;
-        private float _jumpCooldownTimer;
+        protected float _hitstunTimer;
+        private float _externalKnockbackTimer;
+        protected float _jumpCooldownTimer;
         private float _combatLeapTimer;
         public bool IsGrounded { get; private set; }
         private float _stunRemaining;
@@ -371,7 +377,7 @@ namespace Combat
         private int _currentPathIndex = 0;
         private float _pathRecalculateTimer = 0f;
         private Vector2 _lastPathGoal = Vector2.zero;
-        private NavTransitionState _navTransition = NavTransitionState.None;
+        protected NavTransitionState _navTransition = NavTransitionState.None;
         public NavTransitionState NavTransition => _navTransition;
         private float _jumpAirborneGraceTimer = 0f;
         private float _dropAirborneGraceTimer = 0f;
@@ -395,11 +401,11 @@ namespace Combat
         private float _unstickDir = 0f;
 
         // 2D NavMesh Agent Reference
-        private UnityEngine.AI.NavMeshAgent _navAgent;
+        protected UnityEngine.AI.NavMeshAgent _navAgent;
         private float _navMeshRepathTimer = 0f;
 
         // Physics Execution in FixedUpdate
-        private float _desiredVelocityX = 0f;
+        protected float _desiredVelocityX = 0f;
         private bool _hasJumpCommand = false;
         private float _jumpCommandForce = 0f;
         private float? _jumpCommandForwardSpeed = null;
@@ -407,16 +413,16 @@ namespace Combat
         // Tactician Status Effects
         private float _vulnerabilityMultiplier = 1.0f;
         private float _vulnerabilityTimer = 0f;
-        private bool _isRooted = false;
+        protected bool _isRooted = false;
         private float _rootTimer = 0f;
-        private bool _isGravitySuspended = false;
+        protected bool _isGravitySuspended = false;
         private float _gravitySuspendTimer = 0f;
         private Vector2 _gravityAnchorPos;
         private float _originalGravityScale = 1.0f;
-        private float _disorientTimer = 0f;
+        protected float _disorientTimer = 0f;
         private float _staminaBoostTimer = 0f;
 
-        private void Awake()
+        protected virtual void Awake()
         {
             _rb = GetComponent<Rigidbody2D>();
             _col = GetComponent<Collider2D>();
@@ -494,7 +500,7 @@ namespace Combat
             }
         }
 
-        private void Start()
+        protected virtual void Start()
         {
             FindPlayer();
             SetFacing(-1f); // По умолчанию смотрим влево (в сторону игрока)
@@ -528,9 +534,15 @@ namespace Combat
             }
         }
 
-        private void Update()
+        protected virtual void Update()
         {
             if (CurrentState == EnemyState.Dead) return;
+
+            if (_sr != null)
+            {
+                bool shouldFlip = FacingDirection < 0f;
+                if (_sr.flipX != shouldFlip) _sr.flipX = shouldFlip;
+            }
 
             if (_playerTransform == null)
             {
@@ -598,9 +610,10 @@ namespace Combat
             }
         }
 
-        private void FixedUpdate()
+        protected virtual void FixedUpdate()
         {
             if (CurrentState == EnemyState.Dead) return;
+
 
             // Защита от падения в бездну за пределы уровня
             if (transform.position.y < -35f)
@@ -636,6 +649,16 @@ namespace Combat
             if (_isGravitySuspended || (_airJuggle != null && _airJuggle.IsFrozen))
             {
                 if (_rb != null) _rb.linearVelocity = Vector2.zero;
+                return;
+            }
+
+            if (_externalKnockbackTimer > 0f)
+            {
+                _externalKnockbackTimer -= Time.fixedDeltaTime;
+                if (_rb != null && IsGrounded)
+                {
+                    _rb.linearVelocity = new Vector2(Mathf.MoveTowards(_rb.linearVelocity.x, 0f, Time.fixedDeltaTime * 18f), _rb.linearVelocity.y);
+                }
                 return;
             }
 
@@ -785,6 +808,8 @@ namespace Combat
 
             if (_playerTransform != null)
             {
+                if (IsPlayerEthereal()) return;
+
                 // Защита стартовой зоны: если игрок находится снаружи арены в стартовой комнате — не агримся!
                 if (_minSectorX > float.MinValue * 0.5f && _playerTransform.position.x < _minSectorX - 0.5f)
                 {
@@ -822,7 +847,7 @@ namespace Combat
             }
 
             // 1. Проверяем обнаружение игрока
-            if (_disorientTimer <= 0f && _playerTransform != null)
+            if (_disorientTimer <= 0f && _playerTransform != null && !IsPlayerEthereal())
             {
                 bool playerInSector = !(_minSectorX > float.MinValue * 0.5f && _playerTransform.position.x < _minSectorX - 0.5f);
                 if (playerInSector)
@@ -982,6 +1007,46 @@ namespace Combat
             }
         }
 
+        protected bool IsPlayerEthereal()
+        {
+            return Magic.EtherealSpell.IsPlayerEthereal;
+        }
+
+        public virtual void ForceLoseTargetForEthereal()
+        {
+            if (CurrentState == EnemyState.Dead || CurrentState == EnemyState.Stunned) return;
+
+            if (_stateRoutine != null)
+            {
+                StopCoroutine(_stateRoutine);
+                _stateRoutine = null;
+            }
+
+            _hasActiveAttackHitbox = false;
+            if (telegraphVisualizer != null)
+            {
+                telegraphVisualizer.HideHitbox();
+            }
+            if (animationController != null)
+            {
+                animationController.EndAttack();
+            }
+
+            _desiredVelocityX = 0f;
+            if (CurrentState == EnemyState.Chasing ||
+                CurrentState == EnemyState.TelegraphWindup ||
+                CurrentState == EnemyState.ActiveStrike ||
+                CurrentState == EnemyState.Recovery)
+            {
+                if (CurrentState != EnemyState.Recovery)
+                {
+                    Combat.Common.CombatFloatingText.Spawn(transform.position + Vector3.up * 1.5f, "?", new Color(1f, 0.45f, 0.45f, 1f), 0.85f, 0.7f, 0.09f, 44);
+                }
+                if (enablePatrol) StartPatrolling();
+                else CurrentState = EnemyState.Idle;
+            }
+        }
+
         public void StartPatrolling()
         {
             _patrolAnchorX = transform.position.x;
@@ -990,7 +1055,7 @@ namespace Combat
             CurrentState = EnemyState.Patrolling;
         }
 
-        private void UpdateChasing()
+        protected virtual void UpdateChasing()
         {
             if (_hitstunTimer > 0f)
             {
@@ -1028,6 +1093,13 @@ namespace Combat
             // Защита стартовой зоны: если бой еще не начался или игрок снаружи арены в стартовой комнате — не преследуем!
             if ((LevelGeneration.CombatSectorLock2D.Instance != null && !LevelGeneration.CombatSectorLock2D.Instance.IsLocked) ||
                 (_minSectorX > float.MinValue * 0.5f && _playerTransform != null && _playerTransform.position.x < _minSectorX - 0.5f))
+            {
+                if (enablePatrol) StartPatrolling();
+                else { CurrentState = EnemyState.Idle; _desiredVelocityX = 0f; }
+                return;
+            }
+
+            if (IsPlayerEthereal())
             {
                 if (enablePatrol) StartPatrolling();
                 else { CurrentState = EnemyState.Idle; _desiredVelocityX = 0f; }
@@ -1901,6 +1973,7 @@ namespace Combat
             if (Mathf.Abs(dir) < 0.01f) return;
             FacingDirection = Mathf.Sign(dir);
 
+            if (_sr == null) _sr = GetComponent<SpriteRenderer>();
             if (_sr != null) _sr.flipX = FacingDirection < 0f;
 
             if (faceTransform == null) faceTransform = transform.Find("Face");
@@ -1952,7 +2025,7 @@ namespace Combat
             return new Vector2(pos.x + offset.x * FacingDirection, pos.y + offset.y);
         }
 
-        private void StartTelegraphAttack()
+        protected virtual void StartTelegraphAttack()
         {
             if (_stateRoutine != null) StopCoroutine(_stateRoutine);
             _stateRoutine = StartCoroutine(AttackSequenceRoutine());
@@ -2081,6 +2154,17 @@ namespace Combat
 
             while (timer < usedTelegraph)
             {
+                if (IsPlayerEthereal())
+                {
+                    _hasActiveAttackHitbox = false;
+                    if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
+                    if (animationController != null) animationController.EndAttack();
+                    if (enablePatrol) StartPatrolling();
+                    else CurrentState = EnemyState.Idle;
+                    _stateRoutine = null;
+                    yield break;
+                }
+
                 timer += Time.deltaTime;
                 _telegraphProgress = Mathf.Clamp01(timer / Mathf.Max(0.01f, usedTelegraph));
 
@@ -2122,7 +2206,7 @@ namespace Combat
             yield return new WaitForSeconds(usedActiveStrike);
 
             // Если атака не была сбита парированием — проверяем попадание по игроку
-            if (CurrentState == EnemyState.ActiveStrike)
+            if (CurrentState == EnemyState.ActiveStrike && !IsPlayerEthereal())
             {
                 strikeCenter = GetHitboxCenter(chosenOffset);
                 CheckHitPlayer(strikeCenter, chosenSize, chosenZone, chosenOffset, attackName, usedTelegraph, usedActiveStrike, usedRecovery);
@@ -2144,7 +2228,12 @@ namespace Combat
                 animationController.EndAttack();
             }
 
-            if (_disorientTimer > 0f)
+            if (IsPlayerEthereal())
+            {
+                if (enablePatrol) StartPatrolling();
+                else CurrentState = EnemyState.Idle;
+            }
+            else if (_disorientTimer > 0f)
             {
                 CurrentState = EnemyState.Idle;
             }
@@ -2201,6 +2290,16 @@ namespace Combat
             }
         }
 
+        public void ApplySoulLinkKnockback(Vector2 velocity, float slideDuration = 0.24f)
+        {
+            if (CurrentState == EnemyState.Dead) return;
+
+            if (_rb == null) _rb = GetComponent<Rigidbody2D>();
+            if (_rb == null) return;
+            _externalKnockbackTimer = Mathf.Max(_externalKnockbackTimer, slideDuration);
+            _rb.linearVelocity = velocity;
+        }
+
         /// <summary>
         /// Реализация получения урона от атак игрока.
         /// Контратака отключена: враг получает честный урон, а его текущий замах прерывается.
@@ -2209,14 +2308,22 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
 
+
             _lastHitTime = Time.time;
 
             // Разлёт белых частиц в точке соприкосновения удара
             Vector2 sparkPos = (hitPoint != Vector2.zero) ? hitPoint : (Vector2)transform.position + new Vector2(0f, 0.6f);
             Combat.Common.CombatHitSparks.SpawnWhiteSparks(sparkPos, knockbackDirection, 12);
 
+            Vector2 preVel = _rb != null ? _rb.linearVelocity : Vector2.zero;
+            bool wasAirborne = _airJuggle != null && _airJuggle.IsAirborne;
+
             // Обычное получение урона (не прерывает атаки врага при наличии стамины)
             TakeNormalHit(attack, knockbackDirection);
+
+            Vector2 postVel = _rb != null ? _rb.linearVelocity : Vector2.zero;
+            bool nowLaunched = !wasAirborne && _airJuggle != null && _airJuggle.IsAirborne;
+            Magic.SoulLinkTether.PropagateHit(this, attack, hitZone, knockbackDirection, preVel, postVel, nowLaunched);
         }
 
         /// <summary>
@@ -2225,6 +2332,7 @@ namespace Combat
         public void TakeDirectDamage(float damage, Vector2 knockbackDirection = default)
         {
             if (CurrentState == EnemyState.Dead) return;
+
 
             _lastHitTime = Time.time;
 
@@ -2241,6 +2349,7 @@ namespace Combat
 
             if (knockbackDirection != default && _rb != null)
             {
+                _externalKnockbackTimer = Mathf.Max(_externalKnockbackTimer, 0.22f);
                 _rb.linearVelocity = knockbackDirection;
             }
 
@@ -2255,6 +2364,8 @@ namespace Combat
             }
 
             Debug.Log($"[ENEMY HIT] Получен урон: {dmg:F1} HP | HP: {currentHealth:F0}/{maxHealth:F0}");
+
+            Magic.SoulLinkTether.PropagateDirectDamage(this, damage, knockbackDirection);
 
             if (canDie && currentHealth <= 0f)
             {
@@ -2401,9 +2512,11 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
 
+
             _hasActiveAttackHitbox = false;
             if (slashVfx != null) slashVfx.StopSlash();
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
+            OnAttackInterrupted();
             if (telegraphVisualizer != null)
             {
                 telegraphVisualizer.HideHitbox();
@@ -2413,12 +2526,24 @@ namespace Combat
             // Сохраняем физический импульс удара (включая подбрасывание вверх от верхней атаки).
             if (_navAgent != null && _navAgent.isOnNavMesh) _navAgent.isStopped = true;
             CurrentState = EnemyState.Stunned;
+            global::FocusManager.Instance?.NotifyStaminaBreak();
             if (Combat.Audio.SoundManager.Instance != null)
             {
                 Combat.Audio.SoundManager.Instance.PlayEnemyStun();
             }
             Debug.Log($"<color=orange><b>[НЕТ СТАМИНЫ!]</b></color> Враг истощен и оглушен на {staminaBreakStunDuration:F1}с!");
             _stateRoutine = StartCoroutine(StunRoutine(staminaBreakStunDuration, replenishStaminaAfter: true));
+        }
+
+        /// <summary>
+        /// Возвращает true, если враг находится в опасной фазе замаха или активного удара (для засчитывания уклонения игрока).
+        /// </summary>
+        public bool IsAttackDangerActiveForDodge()
+        {
+            if (CurrentState == EnemyState.Dead || CurrentState == EnemyState.Stunned) return false;
+            if (!_hasActiveAttackHitbox) return false;
+            if (CurrentState == EnemyState.ActiveStrike) return true;
+            return CurrentState == EnemyState.TelegraphWindup && _telegraphProgress >= 0.42f;
         }
 
         /// <summary>
@@ -2465,6 +2590,7 @@ namespace Combat
             if (slashVfx != null) slashVfx.StopSlash();
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
+            OnAttackInterrupted();
             if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
             if (animationController != null) animationController.CancelAttack();
 
@@ -2482,10 +2608,12 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
 
+
             _hasActiveAttackHitbox = false;
             if (slashVfx != null) slashVfx.StopSlash();
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
+            OnAttackInterrupted();
             if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
             if (animationController != null) animationController.CancelAttack();
 
@@ -2493,6 +2621,7 @@ namespace Combat
             if (_navAgent != null && _navAgent.isOnNavMesh) _navAgent.isStopped = true;
 
             CurrentState = EnemyState.Stunned;
+            global::FocusManager.Instance?.NotifyStaminaBreak();
             if (Combat.Audio.SoundManager.Instance != null)
             {
                 Combat.Audio.SoundManager.Instance.PlayEnemyStun();
@@ -2514,6 +2643,7 @@ namespace Combat
         public void ApplyVulnerabilityMark(float duration, float bonusMultiplier = 1.35f)
         {
             if (CurrentState == EnemyState.Dead) return;
+
             _vulnerabilityMultiplier = bonusMultiplier;
             _vulnerabilityTimer = duration;
 
@@ -2534,6 +2664,7 @@ namespace Combat
         public void ApplyRoot(float duration)
         {
             if (CurrentState == EnemyState.Dead) return;
+
             _isRooted = true;
             _rootTimer = Mathf.Max(_rootTimer, duration);
             if (_rb != null) _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
@@ -2548,6 +2679,7 @@ namespace Combat
         public void ApplyGravitySuspension(float duration, Vector2 anchorPos)
         {
             if (CurrentState == EnemyState.Dead) return;
+
             _isGravitySuspended = true;
             _gravitySuspendTimer = duration;
             _gravityAnchorPos = anchorPos;
@@ -2570,11 +2702,13 @@ namespace Combat
         public void DisorientFromSmoke(float duration)
         {
             if (CurrentState == EnemyState.Dead) return;
+
             _disorientTimer = duration;
 
             if (CurrentState == EnemyState.TelegraphWindup || CurrentState == EnemyState.ActiveStrike)
             {
                 if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
+                OnAttackInterrupted();
                 if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
                 if (animationController != null) animationController.CancelAttack();
                 CurrentState = EnemyState.Idle;
@@ -2599,11 +2733,13 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
 
+
             _disorientTimer = duration;
 
             if (CurrentState == EnemyState.TelegraphWindup || CurrentState == EnemyState.ActiveStrike)
             {
                 if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
+                OnAttackInterrupted();
                 if (telegraphVisualizer != null) telegraphVisualizer.HideHitbox();
                 if (animationController != null) animationController.CancelAttack();
             }
@@ -2668,6 +2804,7 @@ namespace Combat
         public void PullTowards(Vector2 targetPos, float pullSpeed)
         {
             if (CurrentState == EnemyState.Dead) return;
+
             Vector2 dir = (targetPos - (Vector2)transform.position).normalized;
             if (_rb != null)
             {
@@ -2818,12 +2955,14 @@ namespace Combat
         public void Die(Vector2 knockbackDirection, bool wasCounter = false)
         {
             if (CurrentState == EnemyState.Dead) return;
+
             CurrentState = EnemyState.Dead;
             _hasActiveAttackHitbox = false;
             if (slashVfx != null) slashVfx.StopSlash();
 
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
+            OnAttackInterrupted();
 
             if (animationController != null) animationController.PlayDeath();
             if (Combat.Audio.SoundManager.Instance != null)
@@ -2927,6 +3066,7 @@ namespace Combat
         {
             if (_stateRoutine != null) { StopCoroutine(_stateRoutine); _stateRoutine = null; }
             if (_flashRoutine != null) { StopCoroutine(_flashRoutine); _flashRoutine = null; }
+            OnAttackInterrupted();
             if (_respawnRoutine != null) { StopCoroutine(_respawnRoutine); _respawnRoutine = null; }
             if (_hitstopRoutine != null) { StopCoroutine(_hitstopRoutine); _hitstopRoutine = null; }
 

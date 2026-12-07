@@ -81,6 +81,8 @@ GameObject:
   - component: {fileID: 11304512718444232}
   - component: {fileID: 8086608753887035741}
   - component: {fileID: 3681334242951161897}
+  - component: {fileID: 7097160061432837547}
+  - component: {fileID: 6990469408003154797}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -238,6 +240,9 @@ MonoBehaviour:
   doubleTapWindow: 0.25
   maxAirDashes: 1
   dashStaminaCost: 18
+  glitchDashDistance: 4.2
+  glitchDashInvulnDuration: 0.2
+  overrideUseGlitchDashInInspector: 0
   groundLayer:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -248,7 +253,24 @@ MonoBehaviour:
   cornerNudgeDistance: 0.28
   enableJuiceSquashStretch: 1
   squashStretchSpeed: 12
+  etherealFlySpeed: 9.5
+  etherealFlySprintMultiplier: 1.3
+  etherealFlyAcceleration: 42
+  etherealFlyDeceleration: 26
+  etherealLiftOffImpulse: 1.6
+  etherealOpenSkyMaxHeight: 14
+  enableBackstep: 1
+  backstepKey: 99
+  altBackstepKey: 308
+  backstepSpeedX: 11.5
+  backstepHopVelocityY: 11.5
+  backstepDuration: 0.34
+  backstepCooldown: 0.42
+  backstepStaminaCost: 10
+  backstepInvulnDuration: 0.18
   faceTransform: {fileID: 2049131354317258528}
+  faceMouseCursor: 1
+  faceCursorDeadzone: 0.08
 --- !u!114 &1313408006889401649
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -432,6 +454,8 @@ MonoBehaviour:
   fencingWheel: {fileID: 6693219872543954894}
   swordHitbox: {fileID: 7255155250421850136}
   attackDuration: 1
+  maxKunaiBufferedAttacks: 2
+  kunaiBufferedAttackSpeedMultiplier: 1.75
 --- !u!114 &3162486556626929011
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -478,8 +502,14 @@ MonoBehaviour:
   availableSpells:
   - {fileID: 11304512718444232}
   - {fileID: 8086608753887035741}
-  regenerationInterval: 10
+  currentCategory: 0
+  requireMagicStance: 0
+  maxComboLength: 3
+  castCooldown: 0.35
+  scrollCooldown: 0.06
+  clearBufferOnCategorySwitch: 1
   lockoutDuration: 5
+  regenerationInterval: 10
   sequenceLength: 3
   allowDuplicates: 1
   failOnLMBRelease: 1
@@ -490,18 +520,15 @@ MonoBehaviour:
   dimmedBorderColor: {r: 0.35, g: 0.35, b: 0.4, a: 0.5}
   dimmedFillColor: {r: 0.02, g: 0.02, b: 0.03, a: 0.45}
   dimmedAlpha: 0.4
-  repeatDecayFactor: 0.5
-  minProbabilityFloor: 0.02
   lockSpellRotation: 0
   lockedSpell: {fileID: 0}
   currentActiveSpell: {fileID: 0}
-  lastSelectedSpell: {fileID: 0}
-  consecutiveRepeatCount: 0
-  probabilityDebugList:
-  - "\u041E\u0433\u043E\u043D\u044C: 50,0%"
-  - "\u0422\u0443\u043C\u0430\u043D: 50,0%"
+  currentInputBuffer: 
+  isLockedOut: 0
+  lockoutTimeRemaining: 0
   wheelUI: {fileID: 0}
   wheel: {fileID: 0}
+  cardVisual: {fileID: 0}
 --- !u!114 &11304512718444232
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -515,6 +542,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Magic.FireSpell
   spellName: "\u041E\u0433\u043E\u043D\u044C"
+  category: 0
+  comboSequence: 0000000002000000i
   spellIcon: {fileID: 21300000, guid: fd279947598ae1444a16fc73c31636d5, type: 3}
   borderColor: {r: 1, g: 0.42, b: 0.05, a: 1}
   arrowColor: {r: 1, g: 0.68, b: 0.15, a: 1}
@@ -574,6 +603,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Magic.FogSpell
   spellName: "\u0422\u0443\u043C\u0430\u043D"
+  category: 1
+  comboSequence: 0100000001000000i
   spellIcon: {fileID: 21300000, guid: 14d52b0adccc8c848aa15ea9fc7a3420, type: 3}
   borderColor: {r: 1, g: 1, b: 1, a: 1}
   arrowColor: {r: 0.92, g: 0.96, b: 1, a: 1}
@@ -624,6 +655,71 @@ MonoBehaviour:
   allowMagicCasting: 1
   allowFocusMode: 1
   isImmortal: 0
+--- !u!114 &7097160061432837547
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1693687927268177281}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d5821b8cd905c54a9cc3baca06744ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Magic.SwapSpell
+  spellName: "\u041E\u0431\u043C\u0435\u043D \u043C\u0435\u0441\u0442\u0430\u043C\u0438"
+  category: 2
+  comboSequence: 020000000200000000000000i
+  spellIcon: {fileID: 0}
+  borderColor: {r: 1, g: 0.82, b: 0.18, a: 1}
+  arrowColor: {r: 1, g: 0.96, b: 0.65, a: 1}
+  fillColor: {r: 0.13, g: 0.1, b: 0.02, a: 0.96}
+  themeWheelArrows: 1
+  successColor: {r: 0.2, g: 1, b: 0.4, a: 1}
+  failureColor: {r: 1, g: 0.2, b: 0.25, a: 1}
+  dimmedBorderColor: {r: 0.35, g: 0.35, b: 0.4, a: 0.5}
+  dimmedFillColor: {r: 0.02, g: 0.02, b: 0.03, a: 0.45}
+  dimmedAlpha: 0.4
+  regenerationInterval: 10
+  lockoutDuration: 5
+  sequenceLength: 3
+  allowDuplicates: 1
+  failOnLMBRelease: 1
+  arrowSize: 48
+  arrowSpacing: 8
+  timeRemaining: 10
+  isLockedOut: 0
+  lockoutTimeRemaining: 0
+  currentInputIndex: 0
+  currentSequence: 
+  wheel: {fileID: 0}
+  wheelUI: {fileID: 0}
+  magicManager: {fileID: 0}
+  maxSwapRange: 60
+  allowDummyFallback: 1
+  enemyDisorientDuration: 0.45
+  swapInvulnerabilityDuration: 0.25
+  swapEffectColor: {r: 1, g: 0.82, b: 0.2, a: 1}
+--- !u!114 &6990469408003154797
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1693687927268177281}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f233ac4e02e4a2740a03b5878060874e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Magic.MagicCategoryCardVisual
+  cardOffset: {x: 0, y: 2.25, z: 0}
+  activeCardSize: {x: 0.56, y: 0.78}
+  sideCardScale: 0.68
+  sideCardSpreadX: 0.36
+  sideCardTiltDeg: 16
+  bobAmplitude: 0.055
+  bobSpeed: 3.2
+  showOnlyInMagicStance: 0
 --- !u!1 &1847929684724916691
 GameObject:
   m_ObjectHideFlags: 0
@@ -1040,14 +1136,38 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fencing.SwordSlashVFX
   slashFrames:
-  - {fileID: 21300000, guid: c8e2c706600b4ed478934e544b56bedd, type: 3}
-  - {fileID: 21300000, guid: 797f0f7c771660e4d8ee9032dbaa52d3, type: 3}
-  - {fileID: 21300000, guid: c148c19540f569d42bd369215a9afffb, type: 3}
-  - {fileID: 21300000, guid: 6eeb217fc3ce1cb4c99b702b07aec3ef, type: 3}
-  - {fileID: 21300000, guid: 18884f853f66cdd4eb0eb7f733add5b3, type: 3}
-  frameDuration: 0.038
+  - {fileID: 21300000, guid: 559d8e1eab3ed2a4181887a2d149e7da, type: 3}
+  - {fileID: 21300000, guid: 6c2f3cdfa57286443a8227bd7b44fa99, type: 3}
+  - {fileID: 21300000, guid: 7d242283235236f48907022b7531c442, type: 3}
+  - {fileID: 21300000, guid: e27edb66128850147a76cb34445cec32, type: 3}
+  - {fileID: 21300000, guid: 5cfabd12223e33f4ea97378f457b150a, type: 3}
+  midSlashFrames:
+  - {fileID: 21300000, guid: 559d8e1eab3ed2a4181887a2d149e7da, type: 3}
+  - {fileID: 21300000, guid: 6c2f3cdfa57286443a8227bd7b44fa99, type: 3}
+  - {fileID: 21300000, guid: 7d242283235236f48907022b7531c442, type: 3}
+  - {fileID: 21300000, guid: e27edb66128850147a76cb34445cec32, type: 3}
+  - {fileID: 21300000, guid: 5cfabd12223e33f4ea97378f457b150a, type: 3}
+  highSlashFrames:
+  - {fileID: 21300000, guid: 26467e27365f6954fa9ca7bf9183ef4b, type: 3}
+  - {fileID: 21300000, guid: 419f5b1016105004886e8990caa6f3ca, type: 3}
+  - {fileID: 21300000, guid: 0444e53dbf44dec49b879c4ca8b5bdc1, type: 3}
+  - {fileID: 21300000, guid: 1f5df1b18d8074149b48f7e7af8f6db4, type: 3}
+  - {fileID: 21300000, guid: 932bc9d84ec343f44b8f020144df085a, type: 3}
+  lowSlashFrames:
+  - {fileID: 21300000, guid: 23b039c0b6eb963459b72cee0434ed82, type: 3}
+  - {fileID: 21300000, guid: 599f5001429815b40995c700347314d0, type: 3}
+  - {fileID: 21300000, guid: e9f36ae3f542d6f4887100586b5bf01d, type: 3}
+  - {fileID: 21300000, guid: d972a352c5f95be49909df801e0f147b, type: 3}
+  - {fileID: 21300000, guid: 4aeeb309d4e41134796cebe5395d2101, type: 3}
+  frameDuration: 0.036
   slashColor: {r: 1, g: 1, b: 1, a: 1}
-  baseScale: {x: 1.15, y: 1.15, z: 1}
+  overrideTailFramesColor: 0
+  tailFramesCount: 2
+  tailFramesColor: {r: 1, g: 0.12, b: 0.12, a: 1}
+  baseScale: {x: 1, y: 1, z: 1}
+  cycleSlashVariants: 0
+  highSlashOffset: {x: 0, y: 0}
+  lowSlashOffset: {x: 0, y: 0}
   tiltAngle: 0
   sortingOrder: 25
 --- !u!1 &6392760564421370007

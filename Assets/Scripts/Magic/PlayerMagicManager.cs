@@ -1,244 +1,208 @@
 // Assets/Scripts/Magic/PlayerMagicManager.cs
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Fencing;
+using Combat.Common;
+using Combat.Dialogue;
+using Combat.Player;
+using Combat.Tutorial;
+using Combat.UI;
 
 namespace Magic
 {
     /// <summary>
-    /// Менеджер заклинаний игрока и контроллер их ротации:
-    /// - Содержит список доступных заклинаний (Огонь, Туман и др.).
-    /// - При старте случайно выбирает начальное заклинание (равные шансы 50%/50%).
-    /// - Управляет динамическими шансами выпадения при смене заклинания:
-    ///   с каждым повторным выпадением подряд одного и того же заклинания его шанс делится на два
-    ///   (50% -> 25% -> 12.5% -> 6.25% ...), а оставшаяся вероятность распределяется между остальными заклинаниями.
-    /// - При смене заклинания автоматически переключает тему UI (обводку, стрелки, иконку).
+    /// Менеджер новой системы магии:
+    /// - Колёсико мыши (вверх/вниз) переключает 3 категории: Урон, Контроль, Мобильность (как карты Твистед Фейта).
+    /// - Клавиши Q / E / R набирают комбинацию выбранной категории.
+    /// - ПКМ (RMB) подтверждает и применяет заклинание.
+    ///   Урон: Q R (Огненный шар)
+    ///   Контроль: E E (Дымовая завеса)
+    ///   Мобильность: R R Q (Обмен местами с самым дальним врагом)
     /// </summary>
     [DisallowMultipleComponent]
     public class PlayerMagicManager : MonoBehaviour
     {
         [Header("--- Список доступных заклинаний ---")]
-        [Tooltip("Список заклинаний, доступных персонажу для случайной ротации")]
+        [Tooltip("Список заклинаний, доступных персонажу")]
         [SerializeField] private List<BaseMagicSpell> availableSpells = new List<BaseMagicSpell>();
 
-        [Header("--- Общие настройки заклинаний (Shared Magic Settings) ---")]
-        [Tooltip("Время на ввод комбинации заклинания в секундах (действует на все заклинания)")]
+        [Header("--- Категория и ввод (Колёсико + Q/E/R + ПКМ) ---")]
+        [Tooltip("Текущая выбранная категория магии")]
+        [SerializeField] private MagicCategory currentCategory = MagicCategory.Damage;
+
+        [Tooltip("Требовать ли переключение в стойку Магии (Ctrl), чтобы применять заклинания на ПКМ")]
+        [SerializeField] private bool requireMagicStance = false;
+
+        [Tooltip("Максимальная длина буфера комбинации (Q/E/R)")]
+        [Range(1, 6)]
+        [SerializeField] private int maxComboLength = 4;
+
+        [Tooltip("Небольшая задержка между успешными кастами в секундах")]
+        [SerializeField] private float castCooldown = 0.35f;
+
+        [Tooltip("Задержка между переключениями категории колёсиком мыши (антидребезг)")]
+        [SerializeField] private float scrollCooldown = 0.06f;
+
+        [Tooltip("Очищать ли набранную комбинацию при смене категории")]
+        [SerializeField] private bool clearBufferOnCategorySwitch = true;
+
+        [Header("--- Общие настройки магии ---")]
+        [Tooltip("Время штрафного КД (блокировки магии) при неверной комбинации")]
+        [SerializeField] private float lockoutDuration = 3.0f;
+
+        [Tooltip("Устаревший параметр (сохранён для совместимости настроек)")]
         [SerializeField] private float regenerationInterval = 10f;
 
-        [Tooltip("Время штрафного КД (блокировки магии) при провале в секундах (действует на все заклинания)")]
-        [SerializeField] private float lockoutDuration = 5f;
-
-        [Tooltip("Количество направлений в комбинации заклинания (действует на все заклинания)")]
         [Range(1, 6)]
         [SerializeField] private int sequenceLength = 3;
 
-        [Tooltip("Разрешены ли повторы направлений в одной комбинации")]
         [SerializeField] private bool allowDuplicates = true;
-
-        [Tooltip("Считать ли отпускание ЛКМ во время неполного ввода провалом")]
-        [SerializeField] private bool failOnLMBRelease = true;
-
-        [Tooltip("Размер стрелок внутри строки/счётчика в пикселях (действует на все заклинания)")]
+        [SerializeField] private bool failOnLMBRelease = false;
         [SerializeField] private float arrowSize = 48f;
-
-        [Tooltip("Расстояние между стрелками в строке в пикселях")]
         [SerializeField] private float arrowSpacing = 8f;
-
-        [Tooltip("Цвет подсветки при успешном вводе (зеленый)")]
         [SerializeField] private Color successColor = new Color(0.2f, 1.0f, 0.4f, 1f);
-
-        [Tooltip("Цвет подсветки при ошибке / провале (красный)")]
         [SerializeField] private Color failureColor = new Color(1.0f, 0.2f, 0.25f, 1f);
-
-        [Tooltip("Цвет рамки при затемнении во время блокировки / КД")]
         [SerializeField] private Color dimmedBorderColor = new Color(0.35f, 0.35f, 0.4f, 0.5f);
-
-        [Tooltip("Цвет фона при затемнении во время блокировки / КД")]
         [SerializeField] private Color dimmedFillColor = new Color(0.02f, 0.02f, 0.03f, 0.45f);
-
-        [Tooltip("Прозрачность затемненной строки при блокировке")]
         [Range(0f, 1f)]
         [SerializeField] private float dimmedAlpha = 0.4f;
 
-        [Header("--- Настройки вероятностей выпадения ---")]
-        [Tooltip("Коэффициент уменьшения шанса при повторном выпадении (0.5 = шанс делится на 2)")]
-        [Range(0.1f, 0.9f)]
-        [SerializeField] private float repeatDecayFactor = 0.5f;
-
-        [Tooltip("Минимальный возможный шанс выпадения заклинания")]
-        [Range(0.01f, 0.2f)]
-        [SerializeField] private float minProbabilityFloor = 0.02f;
-
-        [Header("--- Блокировка ротации (Lock Rotation) ---")]
-        [Tooltip("Заблокировать случайную смену заклинаний (используется в обучении)")]
+        [Header("--- Блокировка ротации (для обучения) ---")]
         [SerializeField] private bool lockSpellRotation = false;
-
-        [Tooltip("Закрепленное заклинание при блокировке ротации")]
         [SerializeField] private BaseMagicSpell lockedSpell;
 
-        [Header("--- Текущий статус ротации (Debug) ---")]
-        [Tooltip("Текущее активное заклинание")]
+        [Header("--- Текущее состояние (Debug) ---")]
         [SerializeField] private BaseMagicSpell currentActiveSpell;
+        [SerializeField] private List<MagicRuneKey> currentInputBuffer = new List<MagicRuneKey>();
+        [SerializeField] private bool isLockedOut = false;
+        [SerializeField] private float lockoutTimeRemaining = 0f;
 
-        [Tooltip("Последнее выпавшее заклинание")]
-        [SerializeField] private BaseMagicSpell lastSelectedSpell;
-
-        [Tooltip("Количество выпадений подряд последнего заклинания")]
-        [SerializeField] private int consecutiveRepeatCount = 0;
-
-        [Tooltip("Отображение текущих вероятностей каждого заклинания")]
-        [SerializeField] private List<string> probabilityDebugList = new List<string>();
-
-        [Header("--- Ссылки на UI ---")]
+        [Header("--- Ссылки ---")]
         [SerializeField] private FencingWheelUI wheelUI;
         [SerializeField] private FencingWheel wheel;
+        [SerializeField] private MagicCategoryCardVisual cardVisual;
+
+        private PlayerHealth2D _playerHealth;
+        private float _scrollCooldownTimer;
+        private float _castCooldownTimer;
+        private float _blockFocusUntilTime = -1f;
+
+        public static PlayerMagicManager ActiveInstance { get; private set; }
 
         public event Action<BaseMagicSpell> OnActiveSpellChanged;
+        public event Action<MagicCategory> OnCategoryChanged;
+        public event Action<IReadOnlyList<MagicRuneKey>> OnInputBufferChanged;
+        public event Action<BaseMagicSpell> OnSpellCastSucceeded;
+        public event Action<BaseMagicSpell, string> OnSpellCastFailed;
 
         #region Properties
+        public bool RequireMagicStance { get => requireMagicStance; set => requireMagicStance = value; }
+        public bool HasPendingComboInput => currentInputBuffer != null && currentInputBuffer.Count > 0;
+        public bool ShouldBlockFocusRMB() => HasPendingComboInput || Time.unscaledTime < _blockFocusUntilTime || EtherealSpell.IsPlayerEthereal || SoulLinkSpell.IsSelectingTargets || AnchorRecallSpell.IsPlayerRecalling || ThreadPullSpell.IsPreparingYank;
+        public MagicCategory CurrentCategory => currentCategory;
+        public IReadOnlyList<MagicRuneKey> CurrentInputBuffer => currentInputBuffer;
+        public bool IsLockedOut => isLockedOut;
+        public float LockoutTimeRemaining => lockoutTimeRemaining;
         public bool IsRotationLocked => lockSpellRotation;
         public BaseMagicSpell LockedSpell => lockedSpell;
         public IReadOnlyList<BaseMagicSpell> AvailableSpells => availableSpells;
         public BaseMagicSpell CurrentActiveSpell => currentActiveSpell;
-        public BaseMagicSpell LastSelectedSpell => lastSelectedSpell;
-        public int ConsecutiveRepeatCount => consecutiveRepeatCount;
-        public float RepeatDecayFactor { get => repeatDecayFactor; set => repeatDecayFactor = Mathf.Clamp(value, 0.05f, 0.95f); }
 
         public float RegenerationInterval
         {
             get => regenerationInterval;
-            set
-            {
-                regenerationInterval = Mathf.Max(0.5f, value);
-                ApplySharedSettingsToSpells();
-            }
+            set { regenerationInterval = Mathf.Max(0.5f, value); ApplySharedSettingsToSpells(); }
         }
 
         public float LockoutDuration
         {
             get => lockoutDuration;
-            set
-            {
-                lockoutDuration = Mathf.Max(0.5f, value);
-                ApplySharedSettingsToSpells();
-            }
+            set { lockoutDuration = Mathf.Max(0.5f, value); ApplySharedSettingsToSpells(); }
         }
 
         public int SequenceLength
         {
             get => sequenceLength;
-            set
-            {
-                sequenceLength = Mathf.Clamp(value, 1, 6);
-                ApplySharedSettingsToSpells();
-            }
+            set { sequenceLength = Mathf.Clamp(value, 1, 6); ApplySharedSettingsToSpells(); }
         }
 
         public bool AllowDuplicates
         {
             get => allowDuplicates;
-            set
-            {
-                allowDuplicates = value;
-                ApplySharedSettingsToSpells();
-            }
+            set { allowDuplicates = value; ApplySharedSettingsToSpells(); }
         }
 
         public bool FailOnLMBRelease
         {
             get => failOnLMBRelease;
-            set
-            {
-                failOnLMBRelease = value;
-                ApplySharedSettingsToSpells();
-            }
+            set { failOnLMBRelease = value; ApplySharedSettingsToSpells(); }
         }
 
         public float ArrowSize
         {
             get => arrowSize;
-            set
-            {
-                arrowSize = Mathf.Max(8f, value);
-                ApplySharedSettingsToSpells();
-            }
+            set { arrowSize = Mathf.Max(8f, value); ApplySharedSettingsToSpells(); }
         }
 
         public float ArrowSpacing
         {
             get => arrowSpacing;
-            set
-            {
-                arrowSpacing = Mathf.Max(0f, value);
-                ApplySharedSettingsToSpells();
-            }
+            set { arrowSpacing = Mathf.Max(0f, value); ApplySharedSettingsToSpells(); }
         }
 
         public Color SuccessColor
         {
             get => successColor;
-            set
-            {
-                successColor = value;
-                ApplySharedSettingsToSpells();
-            }
+            set { successColor = value; ApplySharedSettingsToSpells(); }
         }
 
         public Color FailureColor
         {
             get => failureColor;
-            set
-            {
-                failureColor = value;
-                ApplySharedSettingsToSpells();
-            }
+            set { failureColor = value; ApplySharedSettingsToSpells(); }
         }
 
         public Color DimmedBorderColor
         {
             get => dimmedBorderColor;
-            set
-            {
-                dimmedBorderColor = value;
-                ApplySharedSettingsToSpells();
-            }
+            set { dimmedBorderColor = value; ApplySharedSettingsToSpells(); }
         }
 
         public Color DimmedFillColor
         {
             get => dimmedFillColor;
-            set
-            {
-                dimmedFillColor = value;
-                ApplySharedSettingsToSpells();
-            }
+            set { dimmedFillColor = value; ApplySharedSettingsToSpells(); }
         }
 
         public float DimmedAlpha
         {
             get => dimmedAlpha;
-            set
-            {
-                dimmedAlpha = Mathf.Clamp01(value);
-                ApplySharedSettingsToSpells();
-            }
+            set { dimmedAlpha = Mathf.Clamp01(value); ApplySharedSettingsToSpells(); }
         }
         #endregion
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance()
+        {
+            ActiveInstance = null;
+        }
+
         private void Awake()
         {
+            ActiveInstance = this;
             EnsureReferences();
             DiscoverSpellsOnPlayer();
         }
 
         private void OnEnable()
         {
+            ActiveInstance = this;
             Combat.Settings.CombatSettingsManager.OnSettingsChanged -= HandleSettingsChanged;
             Combat.Settings.CombatSettingsManager.OnSettingsChanged += HandleSettingsChanged;
 
-            if (Combat.Settings.CombatSettingsManager.Instance != null && Combat.Settings.CombatSettingsManager.Instance.CurrentSettings != null)
+            if (Combat.Settings.CombatSettingsManager.Instance != null &&
+                Combat.Settings.CombatSettingsManager.Instance.CurrentSettings != null)
             {
                 HandleSettingsChanged(Combat.Settings.CombatSettingsManager.Instance.CurrentSettings);
             }
@@ -247,6 +211,14 @@ namespace Magic
         private void OnDisable()
         {
             Combat.Settings.CombatSettingsManager.OnSettingsChanged -= HandleSettingsChanged;
+        }
+
+        private void OnDestroy()
+        {
+            if (ActiveInstance == this)
+            {
+                ActiveInstance = null;
+            }
         }
 
         private void HandleSettingsChanged(Combat.Settings.WheelSettingsData data)
@@ -260,47 +232,396 @@ namespace Magic
         private void Start()
         {
             EnsureReferences();
+            DiscoverSpellsOnPlayer();
 
-            // Если ротация заблокирована (например, в обучении только Огонь)
             if (lockSpellRotation && lockedSpell != null)
             {
-                ActivateSpell(lockedSpell);
-                return;
+                LockToSpell(lockedSpell);
             }
-
-            // Если заклинание еще не выбрано — делаем начальный случайный выбор
-            if (currentActiveSpell == null)
+            else
             {
-                RollAndActivateNextSpell();
+                SelectCategory(currentCategory, forceNotify: true);
             }
         }
 
-        /// <summary>
-        /// Блокирует ротацию на одном конкретном заклинании (например, на Огне в обучении).
-        /// Все остальные заклинания отключаются, а это заклинание бесконечно обновляет руны без смены типа.
-        /// </summary>
+        private void Update()
+        {
+            if (_scrollCooldownTimer > 0f)
+            {
+                _scrollCooldownTimer = Mathf.Max(0f, _scrollCooldownTimer - Time.deltaTime);
+            }
+            if (_castCooldownTimer > 0f)
+            {
+                _castCooldownTimer = Mathf.Max(0f, _castCooldownTimer - Time.deltaTime);
+            }
+
+            if (isLockedOut)
+            {
+                lockoutTimeRemaining -= Time.deltaTime;
+                if (lockoutTimeRemaining <= 0f)
+                {
+                    EndLockout();
+                }
+                else
+                {
+                    PushComboDisplayToHUD();
+                }
+            }
+
+            if (PauseMenuController.IsGamePaused) return;
+            if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive) return;
+            if (wheel != null && wheel.IsPanelOpen) return;
+            if (_playerHealth != null && _playerHealth.IsDead) return;
+            if (FocusManager.Instance != null && FocusManager.Instance.isFocusActive) return;
+            if (SoulLinkSpell.IsSelectingTargets) return;
+            if (ThreadPullSpell.IsPreparingYank) return;
+            if (AnchorRecallSpell.IsPlayerRecalling)
+            {
+                if (currentInputBuffer.Count > 0) ClearInputBuffer();
+                return;
+            }
+
+            if (PlayerCapabilityController.Instance != null && !PlayerCapabilityController.Instance.CanCastMagic)
+            {
+                if (currentInputBuffer.Count > 0) ClearInputBuffer();
+                return;
+            }
+
+            if (requireMagicStance && wheel != null && wheel.CurrentStance != StanceType.Magic)
+            {
+                if (currentInputBuffer.Count > 0) ClearInputBuffer();
+                return;
+            }
+
+            // 1. Выбор категории колёсиком мыши (вверх/вниз)
+            float scrollDelta = ReadMouseScrollDelta();
+            if (Mathf.Abs(scrollDelta) > 0.01f && _scrollCooldownTimer <= 0f)
+            {
+                _scrollCooldownTimer = scrollCooldown;
+                if (scrollDelta > 0f)
+                {
+                    SelectPreviousCategory();
+                }
+                else
+                {
+                    SelectNextCategory();
+                }
+            }
+
+            if (isLockedOut) return;
+
+            // 2. Ввод рун Q / E / R
+            if (ReadRuneInput(out MagicRuneKey pressedRune))
+            {
+                AppendRuneToBuffer(pressedRune);
+            }
+
+            // Очистка буфера по Backspace или СКМ
+            if (ReadClearBufferInput() && currentInputBuffer.Count > 0)
+            {
+                ClearInputBuffer();
+            }
+
+            // 3. Подтверждение заклинания по ПКМ
+            if (ReadConfirmRMBDown())
+            {
+                ConfirmComboOnRMB();
+            }
+        }
+
+        public void SelectNextCategory()
+        {
+            if (lockSpellRotation && lockedSpell != null) return;
+            SelectCategory(MagicCategoryUtility.Next(currentCategory));
+        }
+
+        public void SelectPreviousCategory()
+        {
+            if (lockSpellRotation && lockedSpell != null) return;
+            SelectCategory(MagicCategoryUtility.Previous(currentCategory));
+        }
+
+        public void SelectCategory(MagicCategory newCategory, bool forceNotify = false)
+        {
+            if (lockSpellRotation && lockedSpell != null)
+            {
+                newCategory = lockedSpell.Category;
+            }
+
+            bool changed = (currentCategory != newCategory);
+            currentCategory = newCategory;
+
+            if (changed && clearBufferOnCategorySwitch && currentInputBuffer.Count > 0)
+            {
+                currentInputBuffer.Clear();
+                OnInputBufferChanged?.Invoke(currentInputBuffer);
+            }
+
+            BaseMagicSpell primary = GetPrimarySpellForCategory(currentCategory);
+            if (primary != null)
+            {
+                ActivateSpell(primary);
+            }
+
+            if (changed || forceNotify)
+            {
+                OnCategoryChanged?.Invoke(currentCategory);
+            }
+
+            RefreshAllVisuals();
+        }
+
+        private int GetEffectiveMaxComboLength()
+        {
+            int effective = maxComboLength;
+            if (availableSpells != null)
+            {
+                for (int i = 0; i < availableSpells.Count; i++)
+                {
+                    var sp = availableSpells[i];
+                    if (sp != null && sp.ComboSequence != null && sp.ComboSequence.Count > effective)
+                    {
+                        effective = sp.ComboSequence.Count;
+                    }
+                }
+            }
+            return effective;
+        }
+
+        public void AppendRuneToBuffer(MagicRuneKey rune)
+        {
+            if (isLockedOut) return;
+
+            int effectiveMax = GetEffectiveMaxComboLength();
+            if (currentInputBuffer.Count >= effectiveMax)
+            {
+                currentInputBuffer.Clear();
+            }
+
+            currentInputBuffer.Add(rune);
+            OnInputBufferChanged?.Invoke(currentInputBuffer);
+            RefreshAllVisuals();
+        }
+
+        public void ClearInputBuffer()
+        {
+            if (currentInputBuffer.Count == 0) return;
+            currentInputBuffer.Clear();
+            OnInputBufferChanged?.Invoke(currentInputBuffer);
+            RefreshAllVisuals();
+        }
+
+        public BaseMagicSpell GetPrimarySpellForCategory(MagicCategory category)
+        {
+            if (lockSpellRotation && lockedSpell != null && lockedSpell.Category == category)
+            {
+                return lockedSpell;
+            }
+
+            if (availableSpells == null) return null;
+            for (int i = 0; i < availableSpells.Count; i++)
+            {
+                var sp = availableSpells[i];
+                if (sp != null && sp.Category == category)
+                {
+                    return sp;
+                }
+            }
+            return null;
+        }
+
+        public string GetCategoryComboHint(MagicCategory category)
+        {
+            if (lockSpellRotation && lockedSpell != null && lockedSpell.Category == category)
+            {
+                return lockedSpell.GetComboDisplayString();
+            }
+
+            if (availableSpells == null || availableSpells.Count == 0) return "";
+
+            var hints = new List<string>();
+            for (int i = 0; i < availableSpells.Count; i++)
+            {
+                var sp = availableSpells[i];
+                if (sp == null || sp.Category != category) continue;
+                string combo = sp.GetComboDisplayString();
+                if (!string.IsNullOrEmpty(combo) && !hints.Contains(combo))
+                {
+                    hints.Add(combo);
+                }
+            }
+
+            return hints.Count > 0 ? string.Join("  |  ", hints) : "";
+        }
+
+        public BaseMagicSpell GetMatchingSpellInCurrentCategory()
+        {
+            if (currentInputBuffer == null || currentInputBuffer.Count == 0) return null;
+            if (availableSpells == null) return null;
+
+            for (int i = 0; i < availableSpells.Count; i++)
+            {
+                var sp = availableSpells[i];
+                if (sp == null || sp.Category != currentCategory) continue;
+                if (lockSpellRotation && lockedSpell != null && sp != lockedSpell) continue;
+                if (sp.MatchesCombo(currentInputBuffer))
+                {
+                    return sp;
+                }
+            }
+            return null;
+        }
+
+        private void ConfirmComboOnRMB()
+        {
+            if (AnchorRecallSpell.IsPlayerRecalling)
+            {
+                ClearInputBuffer();
+                return;
+            }
+            if (_castCooldownTimer > 0f || isLockedOut) return;
+
+            if (currentInputBuffer.Count == 1 &&
+                currentInputBuffer[0] == MagicRuneKey.R &&
+                ThreadPullSpell.ActiveInstance != null &&
+                ThreadPullSpell.ActiveInstance.CanBeginYank())
+            {
+                _blockFocusUntilTime = Time.unscaledTime + 0.35f;
+                currentInputBuffer.Clear();
+                OnInputBufferChanged?.Invoke(currentInputBuffer);
+                ThreadPullSpell.ActiveInstance.BeginYankHold();
+                if (wheelUI != null)
+                {
+                    wheelUI.FlashComboResult(true);
+                }
+                RefreshAllVisuals();
+                return;
+            }
+
+            if (currentInputBuffer.Count == 0)
+            {
+                if (EtherealSpell.IsPlayerEthereal &&
+                    EtherealSpell.ActiveInstance != null &&
+                    EtherealSpell.ActiveInstance.TryEarlyExitOnRMB())
+                {
+                    _blockFocusUntilTime = Time.unscaledTime + 0.25f;
+                }
+                return;
+            }
+
+            _blockFocusUntilTime = Time.unscaledTime + 0.22f;
+
+            BaseMagicSpell matched = GetMatchingSpellInCurrentCategory();
+            if (matched != null)
+            {
+                if (EtherealSpell.IsPlayerEthereal && !(matched is EtherealSpell))
+                {
+                    Vector3 msgPos = transform.position + Vector3.up * 1.6f;
+                    CombatFloatingText.Spawn(msgPos, "Нельзя атаковать в бесплотности!", MagicCategoryUtility.GetCardBorderColor(MagicCategory.Ethereal), 0.95f);
+                    ClearInputBuffer();
+                    return;
+                }
+
+                if (!matched.CanCastNow(out string failReason))
+                {
+                    Vector3 msgPos = transform.position + Vector3.up * 1.6f;
+                    CombatFloatingText.Spawn(msgPos, string.IsNullOrEmpty(failReason) ? "Невозможно применить!" : failReason, MagicCategoryUtility.GetCardBorderColor(currentCategory), 0.95f);
+                    ClearInputBuffer();
+                    return;
+                }
+
+                if (!matched.HasEnoughCellsForCast(out int neededCells, out string cellFailReason))
+                {
+                    FocusManager.Instance?.NotifyInsufficientCells(neededCells);
+                    MagicFeedbackVfx.PlayActionBlocked();
+                    ClearInputBuffer();
+                    return;
+                }
+
+                currentActiveSpell = matched;
+                matched.TryExecuteComboSuccess();
+                _castCooldownTimer = castCooldown;
+                currentInputBuffer.Clear();
+
+                OnInputBufferChanged?.Invoke(currentInputBuffer);
+                OnSpellCastSucceeded?.Invoke(matched);
+
+                if (wheelUI != null)
+                {
+                    wheelUI.FlashComboResult(true);
+                }
+                RefreshAllVisuals();
+            }
+            else
+            {
+                BaseMagicSpell failTarget = GetPrimarySpellForCategory(currentCategory) ?? currentActiveSpell;
+                string entered = FormatBuffer(currentInputBuffer);
+                string expected = failTarget != null ? failTarget.GetComboDisplayString() : "";
+                string reason = string.IsNullOrEmpty(expected)
+                    ? $"Неверная комбинация: {entered}"
+                    : $"Неверная комбинация ({entered} вместо {expected})";
+
+                currentInputBuffer.Clear();
+                OnInputBufferChanged?.Invoke(currentInputBuffer);
+
+                StartLockout();
+
+                if (failTarget != null)
+                {
+                    failTarget.TriggerComboFailure(reason);
+                }
+
+                OnSpellCastFailed?.Invoke(failTarget, reason);
+
+                if (wheelUI != null)
+                {
+                    wheelUI.FlashComboResult(false);
+                }
+                RefreshAllVisuals();
+            }
+        }
+
+        private void StartLockout()
+        {
+            isLockedOut = true;
+            lockoutTimeRemaining = lockoutDuration;
+            if (wheel != null)
+            {
+                wheel.IsMagicLocked = true;
+            }
+        }
+
+        private void EndLockout()
+        {
+            isLockedOut = false;
+            lockoutTimeRemaining = 0f;
+            if (wheel != null)
+            {
+                wheel.IsMagicLocked = false;
+            }
+            RefreshAllVisuals();
+        }
+
         public void LockToSpell(BaseMagicSpell spell)
         {
             if (spell == null) return;
             lockSpellRotation = true;
             lockedSpell = spell;
+            currentCategory = spell.Category;
+            currentInputBuffer.Clear();
             ActivateSpell(spell);
-            UpdateDebugProbabilityView();
+            OnCategoryChanged?.Invoke(currentCategory);
+            OnInputBufferChanged?.Invoke(currentInputBuffer);
+            RefreshAllVisuals();
         }
 
-        /// <summary>
-        /// Разблокирует обычную случайную ротацию между всеми заклинаниями.
-        /// </summary>
         public void UnlockSpellRotation()
         {
             lockSpellRotation = false;
             lockedSpell = null;
-            UpdateDebugProbabilityView();
+            RefreshAllVisuals();
         }
 
-        /// <summary>
-        /// Автоматически находит заклинания на игроке, если список пуст.
-        /// </summary>
         public void DiscoverSpellsOnPlayer()
         {
             if (availableSpells == null) availableSpells = new List<BaseMagicSpell>();
@@ -308,28 +629,83 @@ namespace Magic
             var found = GetComponents<BaseMagicSpell>();
             foreach (var sp in found)
             {
-                if (!availableSpells.Contains(sp))
+                if (sp != null && !availableSpells.Contains(sp))
                 {
                     availableSpells.Add(sp);
                 }
             }
 
-            // Привязываем менеджер ко всем заклинаниям
+            if (Application.isPlaying && GetComponent<SwapSpell>() == null)
+            {
+                var swap = gameObject.AddComponent<SwapSpell>();
+                if (swap != null && !availableSpells.Contains(swap))
+                {
+                    availableSpells.Add(swap);
+                }
+            }
+
+            if (Application.isPlaying && GetComponent<EtherealSpell>() == null)
+            {
+                var ethereal = gameObject.AddComponent<EtherealSpell>();
+                if (ethereal != null && !availableSpells.Contains(ethereal))
+                {
+                    availableSpells.Add(ethereal);
+                }
+            }
+
+            if (Application.isPlaying && GetComponent<SoulLinkSpell>() == null)
+            {
+                var soulLink = gameObject.AddComponent<SoulLinkSpell>();
+                if (soulLink != null && !availableSpells.Contains(soulLink))
+                {
+                    availableSpells.Add(soulLink);
+                }
+            }
+
+            if (Application.isPlaying && GetComponent<KunaiSpell>() == null)
+            {
+                var kunai = gameObject.AddComponent<KunaiSpell>();
+                if (kunai != null && !availableSpells.Contains(kunai))
+                {
+                    availableSpells.Add(kunai);
+                }
+            }
+
+            if (Application.isPlaying && GetComponent<AnchorRecallSpell>() == null)
+            {
+                var anchor = gameObject.AddComponent<AnchorRecallSpell>();
+                if (anchor != null && !availableSpells.Contains(anchor))
+                {
+                    availableSpells.Add(anchor);
+                }
+            }
+
+            if (Application.isPlaying && GetComponent<ThreadPullSpell>() == null)
+            {
+                var threadPull = gameObject.AddComponent<ThreadPullSpell>();
+                if (threadPull != null && !availableSpells.Contains(threadPull))
+                {
+                    availableSpells.Add(threadPull);
+                }
+            }
+
+            if (Application.isPlaying && cardVisual == null)
+            {
+                cardVisual = GetComponent<MagicCategoryCardVisual>() ?? gameObject.AddComponent<MagicCategoryCardVisual>();
+            }
+
             foreach (var sp in availableSpells)
             {
                 if (sp != null)
                 {
                     sp.MagicManager = this;
+                    sp.enabled = true;
                 }
             }
 
             ApplySharedSettingsToSpells();
-            UpdateDebugProbabilityView();
         }
 
-        /// <summary>
-        /// Применяет общие настройки (размер стрелок, время КД, длина комбинации и др.) ко всем заклинаниям.
-        /// </summary>
         public void ApplySharedSettingsToSpells()
         {
             if (availableSpells == null) return;
@@ -353,221 +729,146 @@ namespace Magic
             }
         }
 
-        /// <summary>
-        /// Рассчитывает текущие шансы выпадения для всех доступных заклинаний.
-        /// Правило:
-        /// - Базовый шанс у всех равен 1 / N.
-        /// - Если заклинание выпало k раз подряд (k >= 1), его шанс = (1 / N) * (repeatDecayFactor ^ k).
-        /// - Оставшаяся вероятность (1 - P(last)) делится поровну между остальными (N - 1) заклинаниями.
-        /// </summary>
-        public Dictionary<BaseMagicSpell, float> CalculateProbabilities()
-        {
-            var result = new Dictionary<BaseMagicSpell, float>();
-            if (lockSpellRotation && lockedSpell != null)
-            {
-                result[lockedSpell] = 1.0f;
-                return result;
-            }
-
-            if (availableSpells == null || availableSpells.Count == 0) return result;
-
-            int n = availableSpells.Count;
-            if (n == 1)
-            {
-                result[availableSpells[0]] = 1.0f;
-                return result;
-            }
-
-            float baseP = 1.0f / n;
-
-            // Если еще ни одно заклинание не выпадало:
-            if (lastSelectedSpell == null || consecutiveRepeatCount == 0)
-            {
-                for (int i = 0; i < n; i++)
-                {
-                    result[availableSpells[i]] = baseP;
-                }
-                return result;
-            }
-
-            // Шанс для последнего выпавшего заклинания с учетом затухания
-            float penalty = Mathf.Pow(repeatDecayFactor, consecutiveRepeatCount);
-            float pLast = baseP * penalty;
-            pLast = Mathf.Clamp(pLast, minProbabilityFloor, baseP);
-
-            float pRemaining = Mathf.Max(0.001f, 1.0f - pLast);
-            float pOtherEach = pRemaining / (n - 1);
-
-            for (int i = 0; i < n; i++)
-            {
-                if (availableSpells[i] == lastSelectedSpell)
-                {
-                    result[availableSpells[i]] = pLast;
-                }
-                else
-                {
-                    result[availableSpells[i]] = pOtherEach;
-                }
-            }
-
-            return result;
-        }
-
-        /// <summary>
-        /// Случайный выбор следующего заклинания на основе рассчитанных вероятностей.
-        /// </summary>
-        public BaseMagicSpell RollNextSpell()
-        {
-            if (lockSpellRotation && lockedSpell != null)
-            {
-                return lockedSpell;
-            }
-
-            var probs = CalculateProbabilities();
-            if (probs == null || probs.Count == 0) return null;
-
-            float rnd = UnityEngine.Random.value;
-            float cumulative = 0f;
-            BaseMagicSpell chosen = null;
-
-            foreach (var kvp in probs)
-            {
-                cumulative += kvp.Value;
-                if (rnd <= cumulative)
-                {
-                    chosen = kvp.Key;
-                    break;
-                }
-            }
-
-            if (chosen == null && availableSpells.Count > 0)
-            {
-                chosen = availableSpells[availableSpells.Count - 1];
-            }
-
-            // Обновляем счетчик повторов
-            if (chosen == lastSelectedSpell)
-            {
-                consecutiveRepeatCount++;
-            }
-            else
-            {
-                lastSelectedSpell = chosen;
-                consecutiveRepeatCount = 1;
-            }
-
-            UpdateDebugProbabilityView();
-
-            float rolledChance = probs.ContainsKey(chosen) ? probs[chosen] * 100f : 0f;
-            Debug.Log($"<color=#B388FF>[Магия]</color> Выпало заклинание: <b>{chosen.SpellName}</b> (шанс выпадения был <b>{rolledChance:F1}%</b>, серия повторов: {consecutiveRepeatCount})");
-
-            return chosen;
-        }
-
-        /// <summary>
-        /// Выбирает следующее заклинание и активирует его на UI и персонаже.
-        /// </summary>
-        [ContextMenu("Случайно сменить заклинание (Roll Next Spell)")]
-        public void RollAndActivateNextSpell()
-        {
-            BaseMagicSpell next = RollNextSpell();
-            if (next != null)
-            {
-                ActivateSpell(next);
-            }
-        }
-
-        /// <summary>
-        /// Активирует указанное заклинание, деактивируя остальные.
-        /// </summary>
         public void ActivateSpell(BaseMagicSpell spellToActivate)
         {
             if (spellToActivate == null) return;
             EnsureReferences();
 
             currentActiveSpell = spellToActivate;
+            spellToActivate.enabled = true;
 
-            // Отключаем все заклинания кроме активного
-            foreach (var sp in availableSpells)
-            {
-                if (sp == null) continue;
-                if (sp == spellToActivate)
-                {
-                    sp.enabled = true;
-                }
-                else
-                {
-                    sp.enabled = false;
-                }
-            }
-
-            // Применяем тему заклинания на UI
             if (wheelUI != null)
             {
                 wheelUI.ActiveSpell = spellToActivate;
-                spellToActivate.ApplySpellTheme(wheelUI);
             }
 
-            spellToActivate.RegenerateSpell();
             OnActiveSpellChanged?.Invoke(spellToActivate);
-
-            StartCoroutine(FadeInSpellBar());
+            RefreshAllVisuals();
         }
 
-        private IEnumerator FadeInSpellBar()
-        {
-            if (wheelUI == null || wheelUI.MagicArrowBar == null) yield break;
-
-            var cg = wheelUI.MagicArrowBar.GetComponent<CanvasGroup>();
-            if (cg == null) cg = wheelUI.MagicArrowBar.gameObject.AddComponent<CanvasGroup>();
-
-            float elapsed = 0f;
-            float duration = 0.25f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                cg.alpha = Mathf.Clamp01(elapsed / duration);
-                yield return null;
-            }
-            cg.alpha = 1f;
-        }
-
-        /// <summary>
-        /// Вызывается заклинанием, когда его цикл завершился (успешный каст, окончание штрафа или истечение таймера).
-        /// </summary>
         public void OnSpellFinished(BaseMagicSpell spell, bool wasSuccess)
         {
-            StartCoroutine(SwitchSpellRoutine(spell));
+            RefreshAllVisuals();
         }
 
-        private IEnumerator SwitchSpellRoutine(BaseMagicSpell finishedSpell)
+        public void RefreshAllVisuals()
         {
-            yield return new WaitForSeconds(0.05f);
-            if (lockSpellRotation && lockedSpell != null)
+            PushComboDisplayToHUD();
+            if (cardVisual != null)
             {
-                lockedSpell.RegenerateSpell();
-                OnActiveSpellChanged?.Invoke(lockedSpell);
-                StartCoroutine(FadeInSpellBar());
-            }
-            else
-            {
-                RollAndActivateNextSpell();
+                cardVisual.RefreshDisplay();
             }
         }
 
-        private void UpdateDebugProbabilityView()
+        private void PushComboDisplayToHUD()
         {
-            probabilityDebugList.Clear();
-            var probs = CalculateProbabilities();
-            foreach (var kvp in probs)
+            if (wheelUI == null) return;
+            BaseMagicSpell primary = GetPrimarySpellForCategory(currentCategory) ?? currentActiveSpell;
+            BaseMagicSpell matched = GetMatchingSpellInCurrentCategory();
+            wheelUI.UpdateMagicComboDisplay(currentCategory, currentInputBuffer, primary, matched, isLockedOut, lockoutTimeRemaining);
+        }
+
+        private static string FormatBuffer(IReadOnlyList<MagicRuneKey> buffer)
+        {
+            if (buffer == null || buffer.Count == 0) return "";
+            var parts = new string[buffer.Count];
+            for (int i = 0; i < buffer.Count; i++)
             {
-                string note = (kvp.Key == lastSelectedSpell) ? $" (последнее x{consecutiveRepeatCount})" : "";
-                probabilityDebugList.Add($"{kvp.Key.SpellName}: {kvp.Value * 100f:F1}%{note}");
+                parts[i] = MagicCategoryUtility.GetRuneLabel(buffer[i]);
             }
+            return string.Join(" ", parts);
+        }
+
+        private static float ReadMouseScrollDelta()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null)
+            {
+                return mouse.scroll.ReadValue().y;
+            }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
+            try
+            {
+                return Input.GetAxis("Mouse ScrollWheel");
+            }
+            catch { }
+#endif
+            return 0f;
+        }
+
+        private static bool ReadRuneInput(out MagicRuneKey rune)
+        {
+            rune = MagicRuneKey.Q;
+
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.qKey.wasPressedThisFrame) { rune = MagicRuneKey.Q; return true; }
+                if (kb.eKey.wasPressedThisFrame) { rune = MagicRuneKey.E; return true; }
+                bool ctrlHeld = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+                if (!ctrlHeld && kb.rKey.wasPressedThisFrame) { rune = MagicRuneKey.R; return true; }
+                return false;
+            }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
+            try
+            {
+                if (Input.GetKeyDown(KeyCode.Q)) { rune = MagicRuneKey.Q; return true; }
+                if (Input.GetKeyDown(KeyCode.E)) { rune = MagicRuneKey.E; return true; }
+                bool ctrlHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                if (!ctrlHeld && Input.GetKeyDown(KeyCode.R)) { rune = MagicRuneKey.R; return true; }
+            }
+            catch { }
+#endif
+            return false;
+        }
+
+        private static bool ReadConfirmRMBDown()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null)
+            {
+                return mouse.rightButton.wasPressedThisFrame;
+            }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
+            try
+            {
+                return Input.GetMouseButtonDown(1);
+            }
+            catch { }
+#endif
+            return false;
+        }
+
+        private static bool ReadClearBufferInput()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (kb != null && kb.backspaceKey.wasPressedThisFrame) return true;
+            if (mouse != null && mouse.middleButton.wasPressedThisFrame) return true;
+            if (kb != null || mouse != null) return false;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
+            try
+            {
+                if (Input.GetKeyDown(KeyCode.Backspace) || Input.GetMouseButtonDown(2)) return true;
+            }
+            catch { }
+#endif
+            return false;
         }
 
         private void EnsureReferences()
         {
+            if (_playerHealth == null) _playerHealth = GetComponent<PlayerHealth2D>();
+            if (cardVisual == null) cardVisual = GetComponent<MagicCategoryCardVisual>();
+
             if (wheelUI == null)
             {
 #if UNITY_6000_0_OR_NEWER
@@ -579,11 +880,15 @@ namespace Magic
 
             if (wheel == null)
             {
+                wheel = GetComponentInChildren<FencingWheel>();
+                if (wheel == null)
+                {
 #if UNITY_6000_0_OR_NEWER
-                wheel = FindAnyObjectByType<FencingWheel>();
+                    wheel = FindAnyObjectByType<FencingWheel>();
 #else
-                wheel = FindObjectOfType<FencingWheel>();
+                    wheel = FindObjectOfType<FencingWheel>();
 #endif
+                }
             }
         }
 
@@ -592,11 +897,11 @@ namespace Magic
             regenerationInterval = Mathf.Max(0.5f, regenerationInterval);
             lockoutDuration = Mathf.Max(0.5f, lockoutDuration);
             sequenceLength = Mathf.Clamp(sequenceLength, 1, 6);
+            maxComboLength = Mathf.Clamp(maxComboLength, 1, 6);
             arrowSize = Mathf.Max(8f, arrowSize);
             arrowSpacing = Mathf.Max(0f, arrowSpacing);
 
             ApplySharedSettingsToSpells();
-            UpdateDebugProbabilityView();
         }
     }
 }

@@ -30,11 +30,22 @@ namespace Magic
             AttackDirection.UpLeft
         };
 
+        [Header("--- 0. Стоимость в ячейках шкалы ---")]
+        [Tooltip("Количество полных фиолетовых ячеек шкалы, необходимых для применения заклинания")]
+        [Min(0)]
+        [SerializeField] protected int cellCost = 1;
+
         [Header("--- 1. Идентификация и иконка заклинания ---")]
         [Tooltip("Название заклинания")]
         [SerializeField] protected string spellName = "Заклинание";
 
-        [Tooltip("Иконка заклинания (отображается слева сверху над счётчиком)")]
+        [Tooltip("Категория заклинания (Урон, Контроль, Мобильность)")]
+        [SerializeField] protected MagicCategory category = MagicCategory.Damage;
+
+        [Tooltip("Комбинация клавиш (Q / E / R) для активации заклинания на ПКМ")]
+        [SerializeField] protected MagicRuneKey[] comboSequence = new MagicRuneKey[0];
+
+        [Tooltip("Иконка заклинания (отображается слева сверху над счётчиком и на карте)")]
         [SerializeField] protected Sprite spellIcon;
 
         [Header("--- 2. Цвета и оформление счётчика ---")]
@@ -119,6 +130,10 @@ namespace Magic
 
         #region Public Properties
         public string SpellName => spellName;
+        public int CellCost { get => cellCost; set => cellCost = Mathf.Max(0, value); }
+        public virtual int GetEffectiveCellCost() => Mathf.Max(0, cellCost);
+        public MagicCategory Category { get => category; set => category = value; }
+        public IReadOnlyList<MagicRuneKey> ComboSequence => comboSequence;
         public Sprite SpellIcon { get => spellIcon; set => spellIcon = value; }
         public Color BorderColor { get => borderColor; set => borderColor = value; }
         public Color ArrowColor { get => arrowColor; set => arrowColor = value; }
@@ -291,32 +306,11 @@ namespace Magic
         {
             EnsureReferences();
             timeRemaining = regenerationInterval;
-
-            if (magicManager == null)
-            {
-                ApplySpellTheme(wheelUI);
-                RegenerateSpell();
-            }
         }
 
         protected virtual void OnEnable()
         {
             EnsureReferences();
-            if (wheel != null)
-            {
-                wheel.OnMagicAction += HandleMagicAction;
-            }
-
-            ApplySpellTheme(wheelUI);
-
-            if (currentSequence == null || currentSequence.Count == 0)
-            {
-                RegenerateSpell();
-            }
-            else if (!isLockedOut)
-            {
-                UpdateSlotsUI();
-            }
         }
 
         protected virtual void OnDisable()
@@ -324,60 +318,84 @@ namespace Magic
             if (wheel != null)
             {
                 wheel.OnMagicAction -= HandleMagicAction;
-                wheel.IsMagicLocked = false;
             }
         }
 
         protected virtual void Update()
         {
-            // 1. Состояние штрафной блокировки (lockout)
             if (isLockedOut)
             {
                 lockoutTimeRemaining -= Time.deltaTime;
                 if (lockoutTimeRemaining <= 0f)
                 {
-                    EndLockout();
+                    isLockedOut = false;
+                    lockoutTimeRemaining = 0f;
                 }
-                return;
             }
+        }
 
-            if (isTransitioning) return;
+        public bool MatchesCombo(IReadOnlyList<MagicRuneKey> input)
+        {
+            if (comboSequence == null || comboSequence.Length == 0 || input == null) return false;
+            if (input.Count != comboSequence.Length) return false;
 
-            // 2. Обратный отсчет таймера на ввод
-            if (RegenerationInterval > 0f)
+            for (int i = 0; i < comboSequence.Length; i++)
             {
-                timeRemaining -= Time.deltaTime;
-
-                if (timeRemaining <= 0f)
-                {
-                    if (currentInputIndex > 0)
-                    {
-                        StartCoroutine(FailureRoutine("Время на ввод истекло!"));
-                    }
-                    else
-                    {
-                        timeRemaining = RegenerationInterval;
-                        if (magicManager != null)
-                        {
-                            magicManager.OnSpellFinished(this, wasSuccess: false);
-                        }
-                        else
-                        {
-                            RegenerateSpell();
-                        }
-                    }
-                    return;
-                }
+                if (input[i] != comboSequence[i]) return false;
             }
+            return true;
+        }
 
-            // 3. Проверка удержания ЛКМ во время неполного ввода
-            if (FailOnLMBRelease && currentInputIndex > 0 && !isTransitioning)
+        public string GetComboDisplayString()
+        {
+            if (comboSequence == null || comboSequence.Length == 0) return "";
+            var parts = new string[comboSequence.Length];
+            for (int i = 0; i < comboSequence.Length; i++)
             {
-                if (!IsLMBHeld())
-                {
-                    StartCoroutine(FailureRoutine("ЛКМ была отпущена до завершения комбинации!"));
-                }
+                parts[i] = MagicCategoryUtility.GetRuneLabel(comboSequence[i]);
             }
+            return string.Join(" ", parts);
+        }
+
+        public virtual bool CanCastNow(out string failReason)
+        {
+            failReason = null;
+            return true;
+        }
+
+        public bool HasEnoughCellsForCast(out int requiredCells, out string failReason)
+        {
+            requiredCells = GetEffectiveCellCost();
+            if (requiredCells > 0 && FocusManager.Instance != null && !FocusManager.Instance.HasCells(requiredCells))
+            {
+                failReason = requiredCells == 1 ? "Нужна 1 ячейка!" : $"Нужно ячеек: {requiredCells}!";
+                return false;
+            }
+            failReason = null;
+            return true;
+        }
+
+        public virtual bool TryExecuteComboSuccess()
+        {
+            if (!CanCastNow(out _)) return false;
+
+            int cost = GetEffectiveCellCost();
+            if (cost > 0 && FocusManager.Instance != null && !FocusManager.Instance.TryConsumeCells(cost))
+            {
+                return false;
+            }
+
+            OnSpellSucceeded?.Invoke();
+            Debug.Log($"<color=#00FF88>[{spellName}] УСПЕХ!</color> Комбинация {GetComboDisplayString()} подтверждена на ПКМ! (потрачено ячеек: {cost})");
+            OnCastSuccess();
+            return true;
+        }
+
+        public virtual void TriggerComboFailure(string reason)
+        {
+            OnSpellFailed?.Invoke(reason);
+            Debug.LogWarning($"<color=#FF3344>[{spellName}] ПРОВАЛ!</color> {reason}");
+            OnCastFailure(reason);
         }
 
         /// <summary>
