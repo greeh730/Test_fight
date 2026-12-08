@@ -393,6 +393,7 @@ namespace Combat.Cutscene
             }
 
             onPointClicked?.Invoke();
+            GetComponent<IntroSoundscape>()?.Approach(zoomDuration);
             StartCoroutine(AcknowledgeAndZoomRoutine());
         }
 

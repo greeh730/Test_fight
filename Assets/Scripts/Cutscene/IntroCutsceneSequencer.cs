@@ -222,6 +222,8 @@ namespace Combat.Cutscene
 
         [SerializeField, Range(0.25f, 1f)] private float pitBackgroundBrightness = 0.64f;
 
+        private IntroSoundscape _sound;
+
         private void Awake()
         {
             foreach (var root in gameObject.scene.GetRootGameObjects())
@@ -235,6 +237,7 @@ namespace Combat.Cutscene
                         tint.g * pitBackgroundBrightness, tint.b * pitBackgroundBrightness, tint.a);
                 }
             }
+            _sound = GetComponent<IntroSoundscape>();
             InitSphereState(rightSphere, rightSpherePosition);
             InitSphereState(leftSphere, leftSpherePosition);
             InitSphereState(alphaEclipseSphere, alphaPosition);
@@ -355,6 +358,7 @@ namespace Combat.Cutscene
             IsFallFinished = false;
             PlayerGrounded = false;
             _fallElapsed = 0f;
+            _sound?.FallBegin();
 
             Vector3 startPos = CurrentFallBodyPosition();
             _landingPosition = startPos;
@@ -433,6 +437,7 @@ namespace Combat.Cutscene
 
                 // Дрейф — уже движение сквозь пустоту: камера мягко ведёт вниз
                 float speedFactor = entrySpeed * t / maxDownSpeed;
+                _sound?.FallMix(speedFactor, crossT);
                 UpdateFallCamera(pos, speedFactor);
 
                 if (fallWindFX != null)
@@ -483,6 +488,7 @@ namespace Combat.Cutscene
                 float currentSpeed = Mathf.Lerp(entrySpeed, maxDownSpeed, accelT * accelT * (3f - 2f * accelT));
                 float speedFactor = currentSpeed / maxDownSpeed;
 
+                _sound?.FallMix(speedFactor, 1f);
                 bool groundFound;
                 float landingY = ResolveLandingY(pos, out groundFound);
 
@@ -526,6 +532,7 @@ namespace Combat.Cutscene
         private IEnumerator LandAndHandoffRoutine()
         {
             Vector3 landPos = _landingPosition;
+            _sound?.Impact();
 
             if (fallShapesSpawner != null)
             {
@@ -1045,6 +1052,7 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
             voidIntro.SetOmegaTrailEmitting(true, Vector2.up);
 
             float duration = Mathf.Max(0.2f, omegaExitDuration);
+            _sound?.Depart(true, duration);
             float elapsed = 0f;
 
             while (elapsed < duration)
@@ -1070,6 +1078,7 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
         {
             if (alphaEclipseSphere != null)
             {
+                _sound?.Emerge(.77f);
                 alphaEclipseSphere.transform.position = alphaPosition;
                 alphaEclipseSphere.SetPalette(Color.black, Color.white, new Color(0.92f, 0.95f, 1f, 1f));
                 alphaEclipseSphere.SetEmissionProfile(0f, 1.65f, 0.72f);
@@ -1097,6 +1106,7 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
 
                 // 2. Шар начинает пульсировать и всё сильнее трястись в разные стороны
                 float trembleDuration = Mathf.Max(0.2f, alphaTrembleDuration);
+                _sound?.Interference(trembleDuration + .16f);
                 elapsed = 0f;
                 float pulseSpeed = 16f;
                 Color crimsonEdge = new Color(0.95f, 0.08f, 0.14f, 1f);
@@ -1195,6 +1205,7 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
                 targetSphere.gameObject.SetActive(true);
             }
 
+            bool emergencePlayed = false;
             bool converged = false;
 
             if (omegaParticles != null)
@@ -1211,6 +1222,11 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
                         {
                             float span = Mathf.Max(0.05f, 1f - sphereEmergeStartProgress);
                             float appearT = Mathf.Clamp01((progress - sphereEmergeStartProgress) / span);
+                            if (!emergencePlayed)
+                            {
+                                emergencePlayed = true;
+                                _sound?.Emerge(targetSphere == leftSphere ? 1.11f : 1f);
+                            }
                             targetSphere.SetAppearProgress(appearT);
                         }
                     },
@@ -1224,6 +1240,7 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
 
             if (targetSphere != null)
             {
+                if (!emergencePlayed) _sound?.Emerge(targetSphere == leftSphere ? 1.11f : 1f);
                 targetSphere.SetAppearProgress(1f);
             }
         }
@@ -1314,7 +1331,8 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
             {
                 for (int i = 0; i < omegaPulseDurations.Length; i++)
                 {
-                    PlayOptionalVoice(omegaVoiceSource, omegaSyllableClip, Random.Range(0.95f, 1.04f));
+                    if (_sound != null) _sound.Voice(false, i, omegaPulseDurations[i]);
+                    else PlayOptionalVoice(omegaVoiceSource, omegaSyllableClip, Random.Range(0.95f, 1.04f));
                     yield return PlayOmegaCalmPulseRoutine(omegaPulseDurations[i]);
                     if (i < omegaPulseDurations.Length - 1 && omegaSyllableGap > 0f)
                     {
@@ -1333,7 +1351,8 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
             {
                 for (int i = 0; i < robertPulseDurations.Length; i++)
                 {
-                    PlayOptionalVoice(robertVoiceSource, robertSyllableClip, Random.Range(0.96f, 1.12f));
+                    if (_sound != null) _sound.Voice(true, i, robertPulseDurations[i]);
+                    else PlayOptionalVoice(robertVoiceSource, robertSyllableClip, Random.Range(0.96f, 1.12f));
                     yield return PlaySharpPulseRoutine(rightSphere, robertPulseDurations[i], robertSpeakPeakScale, robertSpeakEmissionMultiplier);
                     if (i < robertPulseDurations.Length - 1 && robertSyllableGap > 0f)
                     {
@@ -1418,6 +1437,7 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
             Vector3 endPos = new Vector3(signedTargetX, startPos.y, startPos.z);
 
             float duration = Mathf.Max(0.2f, robertExitDuration);
+            _sound?.Depart(false, duration);
             float elapsed = 0f;
 
             while (elapsed < duration)
