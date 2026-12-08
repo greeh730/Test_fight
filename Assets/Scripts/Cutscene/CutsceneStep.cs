@@ -18,7 +18,10 @@ namespace Combat.Cutscene
         FaceDirection = 6,
         PlayAnimation = 7,
         SetObjectActive = 8,
-        UnityEventAction = 9
+        UnityEventAction = 9,
+        CameraRotate = 10,
+        SpawnPrefab = 11,
+        JoJoOverlay = 12
     }
 
     /// <summary>
@@ -73,5 +76,20 @@ namespace Combat.Cutscene
 
         // UnityEventAction
         public UnityEvent onExecute;
+
+        // CameraRotate (переворот камеры/комнаты и игрока)
+        public float targetRotationZ = 180f;
+        public float zoomPulseAmount = 1.1f;
+        public bool flipPlayerWithCamera = true;
+
+        // SpawnPrefab (взрывы, эффекты)
+        public GameObject prefabToSpawn;
+        public Transform spawnPoint;
+        public Vector2 spawnFallbackPos;
+        public float spawnDestroyAfter = 3f;
+
+        // JoJoOverlay (парящие символы)
+        public bool showJoJoOverlay = true;
+        public string joJoText = "ゴ  ゴ  ゴ  ゴ";
     }
 }

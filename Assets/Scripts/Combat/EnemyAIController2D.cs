@@ -211,8 +211,8 @@ namespace Combat
         [Tooltip("Разрешить парирование не только в красной активной фазе, но и во время телеграфа удара")]
         [SerializeField] private bool allowParryDuringTelegraph = true;
 
-        [Tooltip("С какой доли замаха открыто окно парирования (0 = весь замах, 0.5 = вторая половина)")]
-        [SerializeField] [Range(0f, 1f)] private float telegraphParryStartFraction = 0.0f;
+        [Tooltip("С какой доли замаха открыто окно парирования (0 = весь замах, 0.72 = последняя четверть замаха перед ударом)")]
+        [SerializeField] [Range(0f, 1f)] private float telegraphParryStartFraction = 0.72f;
 
         [Tooltip("Длительность оглушения врага при успешном парировании (сек)")]
         [SerializeField] private float parryStunDuration = 2.5f;
@@ -538,11 +538,7 @@ namespace Combat
         {
             if (CurrentState == EnemyState.Dead) return;
 
-            if (_sr != null)
-            {
-                bool shouldFlip = FacingDirection < 0f;
-                if (_sr.flipX != shouldFlip) _sr.flipX = shouldFlip;
-            }
+            ApplyFacingVisual();
 
             if (_playerTransform == null)
             {
@@ -610,13 +606,16 @@ namespace Combat
             }
         }
 
+        [Header("--- Void Safety ---")]
+        [SerializeField] private float voidKillY = -200f;
+
         protected virtual void FixedUpdate()
         {
             if (CurrentState == EnemyState.Dead) return;
 
 
             // Защита от падения в бездну за пределы уровня
-            if (transform.position.y < -35f)
+            if (transform.position.y < voidKillY)
             {
                 Die(Vector2.zero, false);
                 return;
@@ -1973,8 +1972,7 @@ namespace Combat
             if (Mathf.Abs(dir) < 0.01f) return;
             FacingDirection = Mathf.Sign(dir);
 
-            if (_sr == null) _sr = GetComponent<SpriteRenderer>();
-            if (_sr != null) _sr.flipX = FacingDirection < 0f;
+            ApplyFacingVisual();
 
             if (faceTransform == null) faceTransform = transform.Find("Face");
             if (faceTransform != null)
@@ -1984,6 +1982,26 @@ namespace Combat
 
                 faceTransform.localPosition = new Vector3(absX * FacingDirection, _faceBaseLocalPos.y, _faceBaseLocalPos.z);
                 faceTransform.localScale = new Vector3(absScaleX * FacingDirection, _faceBaseLocalScale.y, _faceBaseLocalScale.z);
+            }
+        }
+
+        /// <summary>
+        /// Единая точка применения визуального поворота врага.
+        /// Зеркалирование выполняется ТОЛЬКО через SpriteRenderer.flipX; накопленный отрицательный
+        /// localScale.x (например, оставленный кат-сценой при развороте через localScale)
+        /// нормализуется обратно в положительный. Иначе два зеркалирования складываются,
+        /// и враг идёт/бьёт спиной к игроку.
+        /// </summary>
+        private void ApplyFacingVisual()
+        {
+            if (_sr == null) _sr = GetComponent<SpriteRenderer>();
+            if (_sr != null) _sr.flipX = FacingDirection < 0f;
+
+            Vector3 scale = transform.localScale;
+            if (scale.x < 0f)
+            {
+                scale.x = -scale.x;
+                transform.localScale = scale;
             }
         }
 

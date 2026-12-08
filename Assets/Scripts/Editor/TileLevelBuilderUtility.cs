@@ -156,7 +156,40 @@ namespace TestFight.Editor
         }
 
         /// <summary>
-        /// Настраивает все PNG в корневой папке и её подпапках (кроме _Tiles) и создаёт/обновляет Tile-ассеты в &lt;folder&gt;/_Tiles/.
+        /// Возвращает относительные пути всех вложенных подпапок внутри категории (исключая служебные _Tiles).
+        /// </summary>
+        public static List<string> GetSubfoldersInCategory(string categoryFolderPath)
+        {
+            var result = new List<string>();
+            string normalized = NormalizeAssetFolderPath(categoryFolderPath);
+            if (!AssetDatabase.IsValidFolder(normalized)) return result;
+
+            CollectSubfoldersRecursive(normalized, normalized, result);
+            result.Sort(StringComparer.OrdinalIgnoreCase);
+            return result;
+        }
+
+        private static void CollectSubfoldersRecursive(string rootPrefix, string currentFolder, List<string> result)
+        {
+            string[] subs = AssetDatabase.GetSubFolders(currentFolder);
+            for (int i = 0; i < subs.Length; i++)
+            {
+                string sub = subs[i].Replace('\\', '/');
+                string name = Path.GetFileName(sub);
+                if (string.IsNullOrEmpty(name) || string.Equals(name, "_Tiles", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string rel = sub.Length > rootPrefix.Length + 1 ? sub.Substring(rootPrefix.Length + 1) : name;
+                result.Add(rel);
+                CollectSubfoldersRecursive(rootPrefix, sub, result);
+            }
+        }
+
+        /// <summary>
+        /// Настраивает все PNG в корневой папке и любых вложенных подпапках (кроме _Tiles)
+        /// и создаёт/обновляет Tile-ассеты в &lt;folder&gt;/_Tiles/.
         /// </summary>
         public static int ImportSpritesAndBuildTiles(string rootFolder, float ppu = 64f)
         {
@@ -164,33 +197,28 @@ namespace TestFight.Editor
             EnsureLibraryFolders(normalizedRoot);
 
             float safePpu = Mathf.Max(1f, ppu);
-            var targetFolders = new List<string> { normalizedRoot };
-            string[] subFolders = AssetDatabase.GetSubFolders(normalizedRoot);
-            for (int i = 0; i < subFolders.Length; i++)
-            {
-                if (string.Equals(Path.GetFileName(subFolders[i]), "_Tiles", StringComparison.OrdinalIgnoreCase)) continue;
-                targetFolders.Add(subFolders[i].Replace('\\', '/'));
-            }
-
             string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? "";
+            string diskRoot = Path.Combine(projectRoot, normalizedRoot);
             var pngAssetPaths = new List<string>();
 
             try
             {
                 AssetDatabase.StartAssetEditing();
-                for (int f = 0; f < targetFolders.Count; f++)
+                if (Directory.Exists(diskRoot))
                 {
-                    string diskDir = Path.Combine(projectRoot, targetFolders[f]);
-                    if (!Directory.Exists(diskDir)) continue;
-
-                    string[] pngFiles = Directory.GetFiles(diskDir, "*.png", SearchOption.TopDirectoryOnly);
+                    string[] pngFiles = Directory.GetFiles(diskRoot, "*.png", SearchOption.AllDirectories);
                     for (int i = 0; i < pngFiles.Length; i++)
                     {
-                        string fileName = Path.GetFileName(pngFiles[i]);
-                        string assetPath = $"{targetFolders[f]}/{fileName}";
-                        if (ConfigureSpriteImporter(assetPath, safePpu))
+                        string fullPath = pngFiles[i].Replace('\\', '/');
+                        if (fullPath.IndexOf("/_Tiles/", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+
+                        string relToProject = fullPath.StartsWith(projectRoot.Replace('\\', '/') + "/", StringComparison.OrdinalIgnoreCase)
+                            ? fullPath.Substring(projectRoot.Length + 1)
+                            : $"{normalizedRoot}/{Path.GetFileName(fullPath)}";
+
+                        if (ConfigureSpriteImporter(relToProject, safePpu))
                         {
-                            pngAssetPaths.Add(assetPath);
+                            pngAssetPaths.Add(relToProject);
                         }
                     }
                 }
@@ -276,18 +304,18 @@ namespace TestFight.Editor
         }
 
         /// <summary>
-        /// Загружает все TileBase из указанной папки и её подпапки _Tiles, отсортированные по имени.
+        /// Загружает TileBase из указанной папки (при includeSubfolders=true — включая все вложенные подпапки).
         /// </summary>
-        public static List<TileBase> LoadTilesInFolder(string folderPath)
+        public static List<TileBase> LoadTilesInFolder(string folderPath, bool includeSubfolders = true)
         {
             var result = new List<TileBase>();
             string normalized = NormalizeAssetFolderPath(folderPath);
             if (!AssetDatabase.IsValidFolder(normalized)) return result;
 
             string tilesSub = $"{normalized}/_Tiles";
-            string[] searchFolders = AssetDatabase.IsValidFolder(tilesSub)
-                ? new[] { normalized, tilesSub }
-                : new[] { normalized };
+            string[] searchFolders = includeSubfolders
+                ? new[] { normalized }
+                : (AssetDatabase.IsValidFolder(tilesSub) ? new[] { normalized, tilesSub } : new[] { normalized });
 
             string[] guids = AssetDatabase.FindAssets("t:TileBase", searchFolders);
             var seen = new HashSet<string>();
@@ -297,12 +325,14 @@ namespace TestFight.Editor
                 string path = AssetDatabase.GUIDToAssetPath(guids[i]);
                 if (!seen.Add(path)) continue;
 
-                // Не включаем тайлы из чужих подпапок, если вызвано на корневой папке
-                string dir = Path.GetDirectoryName(path)?.Replace('\\', '/') ?? "";
-                if (!string.Equals(dir, normalized, StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(dir, tilesSub, StringComparison.OrdinalIgnoreCase))
+                if (!includeSubfolders)
                 {
-                    continue;
+                    string dir = Path.GetDirectoryName(path)?.Replace('\\', '/') ?? "";
+                    if (!string.Equals(dir, normalized, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(dir, tilesSub, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                 }
 
                 TileBase tile = AssetDatabase.LoadAssetAtPath<TileBase>(path);

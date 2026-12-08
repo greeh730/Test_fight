@@ -16,6 +16,9 @@ namespace Combat.Common
             var go = new GameObject("Combat_FloatingText");
             go.hideFlags = HideFlags.DontSave;
             go.transform.position = worldPos;
+            // TextMesh не билбордится сам: при перевёрнутой на 180° камере (переворот комнаты)
+            // надпись читается вверх ногами и зеркально. Совмещаем её крен с креном камеры.
+            go.transform.rotation = GetCameraAlignedRotation(GetCameraRollZ());
 
             var tm = go.AddComponent<TextMesh>();
             tm.text = text;
@@ -31,6 +34,24 @@ namespace Combat.Common
 
             var runner = go.AddComponent<FloatingTextRunner>();
             runner.Initialize(tm, duration, floatHeight);
+        }
+
+        /// <summary>
+        /// Крен камеры (Z), к которому должен быть привязан мировой текст.
+        /// </summary>
+        public static float GetCameraRollZ()
+        {
+            var cam = Camera.main;
+            return cam != null ? cam.transform.eulerAngles.z : 0f;
+        }
+
+        /// <summary>
+        /// Поворот, при котором текст читается прямо в кадре с камерой, повёрнутой на <paramref name="cameraRollZ"/>.
+        /// При крене 0 это identity (поведение не меняется), при 180° текст перестаёт быть зеркальным.
+        /// </summary>
+        public static Quaternion GetCameraAlignedRotation(float cameraRollZ)
+        {
+            return Quaternion.Euler(0f, 0f, cameraRollZ);
         }
 
         public static void ShowEmpowered(Vector3 pos)
@@ -98,6 +119,7 @@ namespace Combat.Common
             private Vector3 _startPos;
             private Vector3 _endPos;
             private Color _baseColor;
+            private Camera _cam;
 
             public void Initialize(TextMesh tm, float duration, float floatHeight)
             {
@@ -105,8 +127,19 @@ namespace Combat.Common
                 _duration = Mathf.Max(0.01f, duration);
                 _floatHeight = floatHeight;
                 _startPos = transform.position;
-                _endPos = _startPos + new Vector3(0f, _floatHeight, 0f);
+                _cam = Camera.main;
+                // Всплытие считаем по "верху" камеры, иначе при крене 180° текст уезжает вниз по экрану
+                Vector3 camUp = CombatFloatingText.GetCameraAlignedRotation(_cam != null ? _cam.transform.eulerAngles.z : 0f) * Vector3.up;
+                _endPos = _startPos + camUp * _floatHeight;
                 _baseColor = tm != null ? tm.color : Color.white;
+            }
+
+            private void LateUpdate()
+            {
+                // Держим текст соосным камере: при перевороте комнаты (крен 180°) иначе он зеркальный
+                if (_cam == null) _cam = Camera.main;
+                float camZ = _cam != null ? _cam.transform.eulerAngles.z : 0f;
+                transform.rotation = CombatFloatingText.GetCameraAlignedRotation(camZ);
             }
 
             private void Update()

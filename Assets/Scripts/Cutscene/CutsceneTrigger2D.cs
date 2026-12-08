@@ -38,8 +38,8 @@ namespace Combat.Cutscene
         public List<CutsceneStep> steps = new List<CutsceneStep>();
 
         [Header("--- События ---")]
-        public UnityEvent onCutsceneStarted;
-        public UnityEvent onCutsceneFinished;
+        public UnityEvent onCutsceneStarted = new UnityEvent();
+        public UnityEvent onCutsceneFinished = new UnityEvent();
 
         private bool _hasPlayed;
         private bool _isPlaying;
@@ -73,8 +73,11 @@ namespace Combat.Cutscene
         private GameObject _fallbackDialoguePanel;
         private Text _fallbackSpeakerText;
         private Text _fallbackBodyText;
+        private GameObject _joJoOverlayRoot;
         private bool _fallbackAdvancePressed;
         private bool _fallbackWaitingInput;
+        private bool _abortedBySkip;
+        private float _savedCamRotZ;
 
         public bool IsPlaying => _isPlaying;
         public bool HasPlayed => _hasPlayed;
@@ -151,6 +154,7 @@ namespace Combat.Cutscene
         {
             if (!_isPlaying) return;
 
+            _abortedBySkip = true;
             if (_playRoutine != null)
             {
                 StopCoroutine(_playRoutine);
@@ -164,6 +168,7 @@ namespace Combat.Cutscene
             _activeSubRoutines.Clear();
 
             CleanupRuntimeState();
+            _abortedBySkip = false;
             onCutsceneFinished?.Invoke();
         }
 
@@ -249,6 +254,18 @@ namespace Combat.Cutscene
 
                 case CutsceneStepType.UnityEventAction:
                     step.onExecute?.Invoke();
+                    break;
+
+                case CutsceneStepType.CameraRotate:
+                    yield return ExecuteCameraRotate(step);
+                    break;
+
+                case CutsceneStepType.SpawnPrefab:
+                    ExecuteSpawnPrefab(step);
+                    break;
+
+                case CutsceneStepType.JoJoOverlay:
+                    ExecuteJoJoOverlay(step);
                     break;
             }
         }
@@ -424,28 +441,39 @@ namespace Combat.Cutscene
             if (hasMoveParam) SetAnimatorMove(anim, step.animatorMoveParam, step.animatorMoveValue);
 
             var rb = actorT.GetComponent<Rigidbody2D>();
-            while (_isPlaying)
+            var navAgent = actorT.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            bool hadNavAgent = navAgent != null && navAgent.enabled;
+            if (hadNavAgent) navAgent.enabled = false;
+
+            float initialDist = Vector2.Distance(actorT.position, targetWorld);
+            float maxDuration = Mathf.Max(2.5f, (initialDist / speed) + 2.5f);
+            float elapsed = 0f;
+
+            while (_isPlaying && elapsed < maxDuration)
             {
+                elapsed += Time.deltaTime;
                 Vector3 pos = actorT.position;
                 float dx = targetWorld.x - pos.x;
                 float dy = targetWorld.y - pos.y;
-                float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                if (dist <= 0.06f) break;
 
-                if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic && Mathf.Abs(dy) < 0.35f)
+                if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic && Mathf.Abs(dy) < 2.2f)
                 {
-                    // При горизонтальном шаге по земле сохраняем гравитацию персонажа
+                    // При шаге по земле двигаем только по X, сохраняя гравитацию и не вдавливая в пол
+                    if (Mathf.Abs(dx) <= 0.14f) break;
                     float dirX = Mathf.Sign(dx);
                     rb.linearVelocity = new Vector2(dirX * speed, rb.linearVelocity.y);
-                    if (Mathf.Abs(dx) <= 0.08f) break;
                 }
                 else
                 {
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dist <= 0.08f) break;
                     Vector3 next = Vector3.MoveTowards(pos, new Vector3(targetWorld.x, targetWorld.y, pos.z), speed * Time.deltaTime);
                     actorT.position = next;
                 }
                 yield return null;
             }
+
+            if (hadNavAgent && navAgent != null) navAgent.enabled = true;
 
             if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic)
             {
@@ -465,6 +493,147 @@ namespace Combat.Cutscene
                 shouldFaceRight = step.lookAtTarget.position.x >= actorT.position.x;
             }
             ApplyFacing(actorT, shouldFaceRight);
+        }
+
+        private IEnumerator ExecuteCameraRotate(CutsceneStep step)
+        {
+            if (_mainCam == null) yield break;
+
+            if (_camFollow != null && _camFollow.enabled)
+            {
+                _camFollow.enabled = false;
+            }
+            _cameraTakenOver = true;
+
+            float startZ = _mainCam.transform.eulerAngles.z;
+            float endZ = step.targetRotationZ;
+            Vector3 originPos = _mainCam.transform.position;
+            float baseOrtho = _mainCam.orthographicSize;
+            float dur = Mathf.Max(0.1f, step.duration);
+
+            bool shouldFlipPlayer = step.flipPlayerWithCamera && _playerController != null && _playerRb != null;
+            bool playerFlipped = false;
+            float playerStartZ = shouldFlipPlayer ? _playerController.transform.eulerAngles.z : 0f;
+            bool targetInverted = Mathf.Abs(Mathf.DeltaAngle(endZ, 180f)) < 45f;
+            // The room's gravity can flip without turning the whole view upside down.
+            // Keep camera-only rotations working when the step does not flip the player.
+            float cameraEndZ = step.flipPlayerWithCamera ? startZ : endZ;
+
+            float t = 0f;
+            while (t < dur && _isPlaying)
+            {
+                t += Time.deltaTime;
+                float u = Mathf.Clamp01(t / dur);
+                float eased = step.easeCurve != null ? step.easeCurve.Evaluate(u) : Mathf.SmoothStep(0f, 1f, u);
+
+                float currentZ = Mathf.LerpAngle(startZ, cameraEndZ, eased);
+                _mainCam.transform.rotation = Quaternion.Euler(0f, 0f, currentZ);
+
+                if (shouldFlipPlayer)
+                {
+                    float pu = Mathf.Clamp01((u - 0.25f) / 0.45f);
+                    float pe = Mathf.SmoothStep(0f, 1f, pu);
+                    _playerController.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.LerpAngle(playerStartZ, endZ, pe));
+
+                    if (!playerFlipped && u >= 0.35f)
+                    {
+                        playerFlipped = true;
+                        _playerController.SetGravityInverted(targetInverted);
+                        _playerRb.gravityScale = targetInverted
+                            ? -Mathf.Abs(_playerController.BaseGravityScale)
+                            : Mathf.Abs(_playerController.BaseGravityScale);
+                    }
+                }
+
+                if (step.shakeIntensity > 0.001f)
+                {
+                    float rumble = Mathf.Sin(u * Mathf.PI) * step.shakeIntensity;
+                    Vector2 off = Random.insideUnitCircle * rumble;
+                    _mainCam.transform.position = new Vector3(originPos.x + off.x, originPos.y + off.y, originPos.z);
+                }
+
+                if (Mathf.Abs(step.zoomPulseAmount) > 0.001f)
+                {
+                    _mainCam.orthographicSize = Mathf.Max(1f, baseOrtho + Mathf.Sin(u * Mathf.PI) * step.zoomPulseAmount);
+                }
+
+                yield return null;
+            }
+
+            _mainCam.transform.rotation = Quaternion.Euler(0f, 0f, cameraEndZ);
+            if (shouldFlipPlayer)
+            {
+                _playerController.SetGravityInverted(targetInverted);
+            }
+            _mainCam.transform.position = originPos;
+            _mainCam.orthographicSize = baseOrtho;
+        }
+
+        private void ExecuteSpawnPrefab(CutsceneStep step)
+        {
+            if (step.prefabToSpawn == null) return;
+            Vector3 pos = step.spawnPoint != null
+                ? step.spawnPoint.position
+                : new Vector3(step.spawnFallbackPos.x, step.spawnFallbackPos.y, 0f);
+            GameObject spawned = Instantiate(step.prefabToSpawn, pos, Quaternion.identity);
+            if (step.spawnDestroyAfter > 0f && spawned != null)
+            {
+                Destroy(spawned, step.spawnDestroyAfter);
+            }
+        }
+
+        private void ExecuteJoJoOverlay(CutsceneStep step)
+        {
+            if (!step.showJoJoOverlay)
+            {
+                if (_joJoOverlayRoot != null) _joJoOverlayRoot.SetActive(false);
+                return;
+            }
+
+            EnsureOverlayCanvas();
+            if (_joJoOverlayRoot == null)
+            {
+                _joJoOverlayRoot = new GameObject("JoJoOverlay", typeof(RectTransform));
+                _joJoOverlayRoot.transform.SetParent(_runtimeOverlayGo.transform, false);
+                var rt = _joJoOverlayRoot.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+
+                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                CreateJoJoLabel(_joJoOverlayRoot.transform, "JoJoLeft", font,
+                    new Vector2(0.06f, 0.45f), new Vector2(0.32f, 0.72f), 12f);
+                CreateJoJoLabel(_joJoOverlayRoot.transform, "JoJoRight", font,
+                    new Vector2(0.68f, 0.48f), new Vector2(0.94f, 0.75f), -10f);
+            }
+
+            string text = string.IsNullOrEmpty(step.joJoText) ? "ゴ  ゴ  ゴ  ゴ" : step.joJoText;
+            foreach (var txt in _joJoOverlayRoot.GetComponentsInChildren<Text>(true))
+            {
+                txt.text = text;
+            }
+            _joJoOverlayRoot.SetActive(true);
+        }
+
+        private static void CreateJoJoLabel(Transform parent, string labelName, Font font, Vector2 anchorMin, Vector2 anchorMax, float rotZ)
+        {
+            var go = new GameObject(labelName, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.localRotation = Quaternion.Euler(0f, 0f, rotZ);
+
+            var t = go.GetComponent<Text>();
+            t.font = font;
+            t.fontSize = 44;
+            t.fontStyle = FontStyle.Bold;
+            t.alignment = TextAnchor.MiddleCenter;
+            t.color = new Color(0.75f, 0.25f, 1f, 0.95f);
+            t.raycastTarget = false;
         }
 
         private void ExecutePlayAnimation(CutsceneStep step)
@@ -500,6 +669,20 @@ namespace Combat.Cutscene
         {
             Vector3 scale = actorT.localScale;
             float absX = Mathf.Abs(scale.x) > 0.001f ? Mathf.Abs(scale.x) : 1f;
+
+            // Враги (EnemyAIController2D) в рантайме разворачиваются через SpriteRenderer.flipX.
+            // Если кат-сцена отражает их отрицательным localScale, ИИ затем тоже выставит flipX —
+            // спрайт зеркалится дважды и враг идёт/бьёт спиной к игроку. Поэтому для врагов
+            // переворачиваем через flipX, а scale оставляем положительным.
+            if (actorT.GetComponent<EnemyAIController2D>() != null)
+            {
+                var sr = actorT.GetComponent<SpriteRenderer>();
+                if (sr != null) sr.flipX = !faceRight;
+                scale.x = absX;
+                actorT.localScale = scale;
+                return;
+            }
+
             scale.x = faceRight ? absX : -absX;
             actorT.localScale = scale;
         }
@@ -558,6 +741,7 @@ namespace Combat.Cutscene
             if (_mainCam != null && !_cameraStateSaved)
             {
                 _savedOrthoSize = _mainCam.orthographicSize;
+                _savedCamRotZ = _mainCam.transform.eulerAngles.z;
                 _savedCamFollowEnabled = _camFollow != null && _camFollow.enabled;
                 _cameraStateSaved = true;
             }
@@ -590,6 +774,10 @@ namespace Combat.Cutscene
             if (_cameraTakenOver && _mainCam != null && _cameraStateSaved)
             {
                 _mainCam.orthographicSize = _savedOrthoSize;
+                if (_abortedBySkip)
+                {
+                    _mainCam.transform.rotation = Quaternion.Euler(0f, 0f, _savedCamRotZ);
+                }
             }
             if (_camFollow != null && _cameraStateSaved)
             {
@@ -600,6 +788,10 @@ namespace Combat.Cutscene
 
             if (_playerStateSaved)
             {
+                if (_abortedBySkip && _playerController != null)
+                {
+                    _playerController.SetGravityInverted(false);
+                }
                 if (_playerController != null) _playerController.enabled = _savedPlayerCtrlEnabled;
                 if (_fencingPlayer != null) _fencingPlayer.enabled = _savedFencingEnabled;
                 if (_focusController != null) _focusController.enabled = _savedFocusEnabled;
@@ -614,6 +806,7 @@ namespace Combat.Cutscene
                 _topBarRect = null;
                 _bottomBarRect = null;
                 _fallbackDialoguePanel = null;
+                _joJoOverlayRoot = null;
             }
         }
 

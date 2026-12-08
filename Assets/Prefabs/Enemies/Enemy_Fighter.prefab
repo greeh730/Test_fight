@@ -498,7 +498,7 @@ MonoBehaviour:
   highAttackChance: 0
   lowSweepChance: 0
   allowParryDuringTelegraph: 1
-  telegraphParryStartFraction: 0
+  telegraphParryStartFraction: 0.72
   parryStunDuration: 2.5
   upHitboxOffset: {x: 1.2, y: 0.07}
   upHitboxSize: {x: 1.5, y: 0.38}
@@ -534,6 +534,7 @@ MonoBehaviour:
     scaleMultiplier: 1
     fleeHealthThreshold: 0.25
     classSilhouetteColor: {r: 1, g: 1, b: 1, a: 1}
+  voidKillY: -200
 --- !u!114 &7546991885098454110
 MonoBehaviour:
   m_ObjectHideFlags: 0

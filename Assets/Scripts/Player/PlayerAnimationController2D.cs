@@ -311,6 +311,25 @@ namespace Combat.Player
             }
 
             // 4. ДВИЖЕНИЕ ИЛИ ПОКОЙ НА ЗЕМЛЕ (RUN / WALK / IDLE)
+            if (playerController != null && !playerController.enabled)
+            {
+                var rb = GetComponent<Rigidbody2D>();
+                float vx = rb != null ? Mathf.Abs(rb.linearVelocity.x) : 0f;
+                if (vx > 4.8f)
+                {
+                    PlayState("Run", Mathf.Clamp(vx / 7.5f, 0.8f, 1.8f) * runAnimationSpeed * globalAnimationSpeed);
+                }
+                else if (vx > 0.2f)
+                {
+                    PlayState("Walk", Mathf.Clamp(vx / 4.8f, 0.8f, 1.6f) * walkAnimationSpeed * globalAnimationSpeed);
+                }
+                else
+                {
+                    PlayState("Idle", idleAnimationSpeed * globalAnimationSpeed);
+                }
+                return;
+            }
+
             bool isMoving = playerController != null && (playerController.HasMoveInput || Mathf.Abs(playerController.Velocity.x) > 0.2f);
             if (isMoving)
             {

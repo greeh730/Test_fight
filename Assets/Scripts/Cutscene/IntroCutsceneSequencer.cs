@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
 namespace Combat.Cutscene
@@ -107,6 +107,49 @@ namespace Combat.Cutscene
         [SerializeField] private float fallShakeFrequency = 2.1f;
         [SerializeField] private float shapesStartAfterFallDelay = 1.5f;
 
+        [Header("--- Step 9: Drift Into The Pit & Sphere->Ivo Crossfade ---")]
+        [Tooltip("Точка, с которой начинается сам полёт вниз (лунный свет у верха шахты)")]
+        [SerializeField] private Transform fallDriftAnchor;
+        [SerializeField] private Vector3 fallbackDriftAnchorPosition = new Vector3(-1.5f, -18.5f, 0f);
+        [Tooltip("Плавный дрейф от точки появления Иво к началу падения")]
+        [SerializeField] private float driftDuration = 1.60f;
+        [Tooltip("Доля дрейфа, на которой начинается перекрёстное затухание сферы и проявление падающего Иво")]
+        [Range(0f, 0.95f)]
+        [SerializeField] private float crossfadeStartProgress = 0.20f;
+        [SerializeField] private float crossfadeDuration = 1.05f;
+        [SerializeField] private SpriteRenderer ivoFallingRenderer;
+        [SerializeField] private Transform ivoFallingVisual;
+        [Tooltip("Насколько расширить камеру на время падения (0 = не менять текущий зум)")]
+        [SerializeField] private float fallCameraOrthoSize = 2.6f;
+
+        [Header("--- Step 10: Ground Contact ---")]
+        [SerializeField] private bool landOnGround = true;
+        [SerializeField] private LayerMask groundMask = 1;
+        [Tooltip("Полувысота тела Иво: контакт, когда центр тела на этом расстоянии от пола")]
+        [SerializeField] private float landingBodyHalfHeight = 0.55f;
+        [SerializeField] private float maxFallDistance = 200f;
+        [Tooltip("Множитель скорости только для падения до пола (в сцене fallMaxSpeed остался от бесконечного падения)")]
+        [SerializeField] private float groundFallSpeedMultiplier = 1.6f;
+        [Tooltip("Страховка: принудительно завершить падение, если пол так и не найден")]
+        [SerializeField] private float fallSafetyTimeout = 30f;
+        [Tooltip("Резервная высота пола, если рейкаст ничего не нашёл (по умолчанию — авторская позиция игрока)")]
+        [SerializeField] private float fallbackLandingY = -49.1f;
+
+        [Header("--- Step 11: Player Grounded Pose & Recovery Handoff ---")]
+        [SerializeField] private GameObject playerRoot;
+        [SerializeField] private Combat.Player.PlayerController2D playerController;
+        [Tooltip("Компонент восстановления (IntroIvoRecovery2D): вызывается рефлексией по PlayRecovery(PlayerController2D, Camera)")]
+        [SerializeField] private MonoBehaviour recoveryComponent;
+        [SerializeField] private Camera cutsceneCamera;
+        [SerializeField] private Combat.Cameras.CameraFollow2D cameraFollow;
+        [SerializeField] private CutsceneLandingFeedback landingFeedback;
+        [SerializeField] private Vector3 playerLandingOffset = Vector3.zero;
+        [SerializeField] private bool hidePlayerDuringFall = true;
+        [SerializeField] private bool releaseVoidCameraOnHandoff = true;
+        [SerializeField] private float ivoFadeOutDuration = 0.16f;
+        [SerializeField] private float landingSettleDuration = 0.30f;
+        [SerializeField] private float landingControlLockDuration = 0.75f;
+
         [Header("--- Yellow Sphere Palette ---")]
         [SerializeField] private Color yellowMoteColor = new Color(1.0f, 0.90f, 0.25f, 1f);
         [SerializeField] private Color yellowCoreColor = new Color(1.0f, 0.97f, 0.72f, 1f);
@@ -134,8 +177,64 @@ namespace Combat.Cutscene
 
         private Coroutine _sequenceRoutine;
 
+        private bool _isFalling;
+        private float _fallElapsed;
+        private float _fallZoomStartSize;
+        private Vector3 _landingPosition;
+        private Vector3 _playerAuthoredPosition;
+        private bool _hasPlayerAuthoredPosition;
+
+        /// <summary>Падение завершено: игрок стоит на полу, камера и управление переданы восстановлению.</summary>
+        public bool IsFallFinished { get; private set; }
+
+        /// <summary>Игрок уже активирован в позе на полу.</summary>
+        public bool PlayerGrounded { get; private set; }
+
+        /// <summary>Идёт ли сейчас падение (дрейф + полёт).</summary>
+        public bool IsFalling => _isFalling;
+
+        /// <summary>Точка контакта с полом (центр тела Иво в момент удара).</summary>
+        public Vector3 LandingPosition => _landingPosition;
+
+        /// <summary>Текущая мировая позиция падающего тела (сфера или визуал Иво).</summary>
+        public Vector3 FallBodyPosition { get; private set; }
+
+        /// <summary>Вызывается после передачи камеры/управления восстановлению (или сразу, если его нет).</summary>
+        public event System.Action OnLandingComplete;
+
+        /// <summary>Позволяет родителю подключить компонент восстановления в рантайме.</summary>
+        public void SetRecoveryComponent(MonoBehaviour recovery)
+        {
+            recoveryComponent = recovery;
+        }
+
+        /// <summary>Позволяет родителю подключить игрока в рантайме (например, заспавненного позже).</summary>
+        public void SetPlayerReferences(GameObject playerObjectRoot, Combat.Player.PlayerController2D controller)
+        {
+            playerRoot = playerObjectRoot;
+            playerController = controller;
+            if (controller != null)
+            {
+                _playerAuthoredPosition = controller.transform.position;
+                _hasPlayerAuthoredPosition = true;
+            }
+        }
+
+        [SerializeField, Range(0.25f, 1f)] private float pitBackgroundBrightness = 0.64f;
+
         private void Awake()
         {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                if (root.name != "BrickPitGrid") continue;
+                foreach (var tilemap in root.GetComponentsInChildren<UnityEngine.Tilemaps.Tilemap>(true))
+                {
+                    if (tilemap.name != "Tilemap_Background") continue;
+                    Color tint = tilemap.color;
+                    tilemap.color = new Color(tint.r * pitBackgroundBrightness,
+                        tint.g * pitBackgroundBrightness, tint.b * pitBackgroundBrightness, tint.a);
+                }
+            }
             InitSphereState(rightSphere, rightSpherePosition);
             InitSphereState(leftSphere, leftSpherePosition);
             InitSphereState(alphaEclipseSphere, alphaPosition);
@@ -248,63 +347,654 @@ namespace Combat.Cutscene
 
         private IEnumerator FallInVoidRoutine()
         {
-            if (leftSphere == null) yield break;
+            ResolveFallReferences();
+
+            if (leftSphere == null && ivoFallingVisual == null) yield break;
+
+            _isFalling = true;
+            IsFallFinished = false;
+            PlayerGrounded = false;
+            _fallElapsed = 0f;
+
+            Vector3 startPos = CurrentFallBodyPosition();
+            _landingPosition = startPos;
 
             if (voidIntro != null)
             {
                 voidIntro.SetCursorLookWeight(0.30f);
             }
 
-            leftSphere.SetTrailEmitting(true, Vector2.down);
-
-            Vector3 spherePos = leftSphere.transform.position;
-            float duration = Mathf.Max(0.5f, voidFallDuration);
-            float accelTime = Mathf.Max(0.1f, fallAccelerationTime);
-            float elapsed = 0f;
-            bool shapesStarted = false;
-
-            while (infiniteVoidFall || elapsed < duration)
+            if (hidePlayerDuringFall && playerRoot != null && playerRoot.activeSelf)
             {
-                float dt = Time.deltaTime;
+                playerRoot.SetActive(false);
+            }
+
+            Vector3 anchorPos = ResolveDriftAnchorPosition(startPos);
+
+            float maxDownSpeed = Mathf.Max(0.1f, fallMaxSpeed * groundFallSpeedMultiplier);
+            float drop = Mathf.Max(0f, startPos.y - anchorPos.y);
+            float approachTime = Mathf.Max(0.05f, driftDuration, 2f * drop / maxDownSpeed);
+            float entrySpeed = 2f * drop / approachTime;
+            _fallStepRemainder = 0f;
+            yield return DriftIntoFallRoutine(startPos, anchorPos, approachTime, entrySpeed, maxDownSpeed);
+            yield return FallToGroundRoutine(anchorPos, entrySpeed, maxDownSpeed);
+
+            // 3. Контакт: фидбек удара, поза игрока на полу, передача камеры и управления восстановлению
+            yield return LandAndHandoffRoutine();
+
+            _isFalling = false;
+            IsFallFinished = true;
+        }
+
+        private float _fallStepRemainder;
+
+        private IEnumerator DriftIntoFallRoutine(Vector3 fromPos, Vector3 toPos, float duration, float entrySpeed, float maxDownSpeed)
+        {
+            if (leftSphere != null)
+            {
+                leftSphere.SetTrailEmitting(true, Vector2.down);
+            }
+
+            if (ivoFallingVisual != null)
+            {
+                ivoFallingVisual.gameObject.SetActive(true);
+            }
+            if (ivoFallingRenderer != null)
+            {
+                SetSpriteAlpha(ivoFallingRenderer, 0f);
+            }
+
+            ApplyFallCrossfade(0f);
+            ApplyFallBodyPosition(fromPos);
+            ApplyFallCameraZoom(0f);
+
+            float crossLength = Mathf.Clamp(crossfadeDuration, 0.05f, duration);
+            float crossStart = Mathf.Max(Mathf.Clamp01(crossfadeStartProgress) * duration, duration - crossLength);
+            crossLength = Mathf.Max(0.001f, duration - crossStart);
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                float frameTime = Time.deltaTime;
+                float dt = Mathf.Min(frameTime, duration - elapsed);
                 elapsed += dt;
+                _fallElapsed += dt;
 
-                if (!shapesStarted && elapsed >= shapesStartAfterFallDelay)
-                {
-                    shapesStarted = true;
-                    if (fallShapesSpawner != null)
-                    {
-                        fallShapesSpawner.SetSpawningActive(true, spherePos.x);
-                    }
-                }
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = t * t * (3f - 2f * t);
 
-                float accelT = Mathf.Clamp01(elapsed / accelTime);
-                // Плавный нарастающий разгон падения
-                float speedFactor = accelT * accelT * (3f - 2f * accelT);
-                float currentSpeed = fallMaxSpeed * speedFactor;
+                Vector3 pos = Vector3.LerpUnclamped(fromPos, toPos, eased);
+                pos.y = Mathf.LerpUnclamped(fromPos.y, toPos.y, t * t);
+                ApplyFallBodyPosition(pos);
 
-                spherePos.y -= currentSpeed * dt;
-                leftSphere.transform.position = spherePos;
+                float crossT = Mathf.Clamp01((elapsed - crossStart) / crossLength);
+                ApplyFallCrossfade(crossT);
+                ApplyFallCameraZoom(eased);
+
+                // Дрейф — уже движение сквозь пустоту: камера мягко ведёт вниз
+                float speedFactor = entrySpeed * t / maxDownSpeed;
+                UpdateFallCamera(pos, speedFactor);
 
                 if (fallWindFX != null)
                 {
                     fallWindFX.SetIntensity(speedFactor);
                 }
 
-                if (voidIntro != null)
+                if (elapsed >= duration)
                 {
-                    float leadY = fallCameraLeadY * speedFactor;
-                    float swayMag = fallShakeAmplitude * speedFactor;
-                    float swayX = Mathf.Sin(elapsed * fallShakeFrequency) * swayMag;
-                    float swayY = Mathf.Sin(elapsed * (fallShakeFrequency * 1.45f) + 0.8f) * (swayMag * 0.65f);
-
-                    voidIntro.SetScriptedCameraPosition(new Vector3(spherePos.x + swayX, spherePos.y - leadY + swayY, 0f));
+                    _fallStepRemainder = Mathf.Max(0f, frameTime - dt);
+                    break;
                 }
+                yield return null;
+            }
+
+            ApplyFallBodyPosition(toPos);
+            ApplyFallCrossfade(1f);
+        }
+
+        private IEnumerator FallToGroundRoutine(Vector3 startPos, float entrySpeed, float maxDownSpeed)
+        {
+            float legacyDuration = Mathf.Max(0.5f, voidFallDuration);
+            float accelTime = Mathf.Max(0.1f, fallAccelerationTime);
+            float safetyTimeout = Mathf.Max(2f, fallSafetyTimeout);
+            float elapsed = 0f;
+            bool shapesStarted = false;
+            Vector3 pos = startPos;
+            bool firstStep = true;
+
+            while (true)
+            {
+                float dt = firstStep ? _fallStepRemainder : Time.deltaTime;
+                firstStep = false;
+                elapsed += dt;
+                _fallElapsed += dt;
+
+                if (!shapesStarted && elapsed >= shapesStartAfterFallDelay)
+                {
+                    shapesStarted = true;
+                    if (fallShapesSpawner != null)
+                    {
+                        fallShapesSpawner.SetSpawningActive(true, pos.x);
+                    }
+                }
+
+                float accelT = Mathf.Clamp01(elapsed / accelTime);
+                // Плавный нарастающий разгон падения
+                float currentSpeed = Mathf.Lerp(entrySpeed, maxDownSpeed, accelT * accelT * (3f - 2f * accelT));
+                float speedFactor = currentSpeed / maxDownSpeed;
+
+                bool groundFound;
+                float landingY = ResolveLandingY(pos, out groundFound);
+
+                Vector3 next = new Vector3(pos.x, pos.y - currentSpeed * dt, 0f);
+
+                bool hitGround = landOnGround && next.y <= landingY;
+                bool legacyEnd = !landOnGround && !infiniteVoidFall && elapsed >= legacyDuration;
+                bool timedOut = elapsed >= safetyTimeout;
+
+                if (hitGround || legacyEnd || timedOut)
+                {
+                    if (hitGround)
+                    {
+                        next.y = landingY;
+                    }
+
+                    _landingPosition = new Vector3(next.x, next.y, 0f);
+                    ApplyFallBodyPosition(_landingPosition);
+                    if (fallWindFX != null)
+                    {
+                        fallWindFX.SetIntensity(0f);
+                    }
+                    UpdateFallCamera(_landingPosition, 0f);
+                    yield break;
+                }
+
+                pos = next;
+                ApplyFallBodyPosition(pos);
+
+                if (fallWindFX != null)
+                {
+                    fallWindFX.SetIntensity(speedFactor);
+                }
+
+                UpdateFallCamera(pos, speedFactor);
 
                 yield return null;
             }
         }
 
-        private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
+        private IEnumerator LandAndHandoffRoutine()
+        {
+            Vector3 landPos = _landingPosition;
+
+            if (fallShapesSpawner != null)
+            {
+                fallShapesSpawner.SetSpawningActive(false, landPos.x);
+                fallShapesSpawner.ClearAll();
+            }
+            if (fallWindFX != null)
+            {
+                fallWindFX.SetIntensity(0f);
+            }
+
+            // Ударный фидбек: звук, звон, размытие, жёлтая виньетка
+            if (landingFeedback != null)
+            {
+                landingFeedback.TriggerLandingImpactFeedback();
+            }
+
+            // Камера фиксируется точно на точке контакта (без упреждения и тряски)
+            if (voidIntro != null)
+            {
+                voidIntro.SetScriptedCameraPosition(landPos);
+            }
+
+            ActivatePlayerAtContact(landPos);
+
+            // Start the prone pose before the first yield, so the default
+            // standing sprite is never rendered on impact or during the settle.
+            if (recoveryComponent is IntroIvoRecovery2D ivoRecovery)
+                ivoRecovery.SetIncomingFallPose(ivoFallingRenderer);
+            bool recoveryStarted = BeginLandingRecovery(ResolveCamera());
+            if (recoveryStarted)
+            {
+                if (ivoFallingRenderer != null) SetSpriteAlpha(ivoFallingRenderer, 0f);
+                if (ivoFallingVisual != null) ivoFallingVisual.gameObject.SetActive(false);
+            }
+            else
+            {
+                yield return FadeOutIvoVisualRoutine();
+            }
+
+            if (landingSettleDuration > 0f)
+            {
+                yield return new WaitForSeconds(landingSettleDuration);
+            }
+
+            HandOffCamera();
+            if (!recoveryStarted) NotifyLandingComplete();
+        }
+
+        private IEnumerator FadeOutIvoVisualRoutine()
+        {
+            if (ivoFallingRenderer == null && ivoFallingVisual == null) yield break;
+
+            float total = Mathf.Max(0.02f, ivoFadeOutDuration);
+            float startAlpha = ivoFallingRenderer != null ? ivoFallingRenderer.color.a : 1f;
+            float elapsed = 0f;
+
+            while (elapsed < total)
+            {
+                elapsed += Time.deltaTime;
+                if (ivoFallingRenderer != null)
+                {
+                    SetSpriteAlpha(ivoFallingRenderer, Mathf.Lerp(startAlpha, 0f, Mathf.Clamp01(elapsed / total)));
+                }
+                yield return null;
+            }
+
+            if (ivoFallingRenderer != null)
+            {
+                SetSpriteAlpha(ivoFallingRenderer, 0f);
+            }
+            if (ivoFallingVisual != null)
+            {
+                ivoFallingVisual.gameObject.SetActive(false);
+            }
+        }
+
+        private void ActivatePlayerAtContact(Vector3 contactPos)
+        {
+            if (playerController == null) return;
+
+            GameObject root = playerRoot != null ? playerRoot : playerController.gameObject;
+            if (!root.activeSelf)
+            {
+                root.SetActive(true);
+            }
+            if (!playerController.enabled)
+            {
+                playerController.enabled = true;
+            }
+
+            // Пол — под центром тела; игрок ставится на реальный пол, а не на авторскую высоту
+            float groundY = contactPos.y - Mathf.Max(0f, landingBodyHalfHeight);
+            Transform playerTransform = playerController.transform;
+
+            // Позу выпрямляем ДО замера коллайдера: наклон раздувает мировой AABB и сбивает подошву
+            playerTransform.rotation = Quaternion.identity;
+
+            Collider2D collider = playerController.GetComponent<Collider2D>();
+            float soleBelowRoot = ResolvePlayerSoleBelowRoot(playerTransform, collider);
+
+            // Рут ставим по фактической подошве текущего коллайдера (+skin), а не по landingBodyHalfHeight
+            Vector3 target = new Vector3(contactPos.x, groundY + soleBelowRoot + PlayerLandingSkin, playerTransform.position.z) + playerLandingOffset;
+
+            playerTransform.position = target;
+
+            Rigidbody2D rb = playerController.GetComponent<Rigidbody2D>();
+            if (rb != null)
+            {
+                rb.position = new Vector2(target.x, target.y);
+                rb.linearVelocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+            }
+
+            // Синхронизируем физику с новой позой сразу, чтобы recovery-рейкасты этого кадра видели пол
+            Physics2D.SyncTransforms();
+
+            if (landingControlLockDuration > 0f)
+            {
+                // Игрок активен и стоит на полу, но управление ещё не отдано — его забирает восстановление
+                playerController.ApplyRoot(landingControlLockDuration);
+            }
+
+            PlayerGrounded = true;
+        }
+
+        /// <summary>Малый зазор над полом, чтобы капсула не протыкала его после синхронизации физики.</summary>
+        private const float PlayerLandingSkin = 0.02f;
+
+        /// <summary>
+        /// Насколько подошва текущего коллайдера ниже пивота рута в уже выпрямленной позе.
+        /// Меряем по мировому AABB (offset + extents), а не по landingBodyHalfHeight: они расходятся,
+        /// и рут, выставленный по половине высоты, топит игрока в полу.
+        /// </summary>
+        private float ResolvePlayerSoleBelowRoot(Transform playerTransform, Collider2D collider)
+        {
+            // Обновляем мировые трансформы, иначе bounds ещё от прошлой (наклонной) позы
+            Physics2D.SyncTransforms();
+
+            if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy)
+            {
+                return Mathf.Max(0f, landingBodyHalfHeight);
+            }
+
+            float soleBelowRoot = playerTransform.position.y - collider.bounds.min.y;
+            if (soleBelowRoot > 0.001f && soleBelowRoot < 10f) return soleBelowRoot;
+
+            return Mathf.Max(0f, landingBodyHalfHeight);
+        }
+
+        private void HandOffCamera()
+        {
+            Camera camera = ResolveCamera();
+
+            // Прекращаем скриптовое ведение камеры пустоты, чтобы не перетирать восстановление
+            if (releaseVoidCameraOnHandoff && voidIntro != null)
+            {
+                voidIntro.enabled = false;
+            }
+
+            if (cameraFollow == null && camera != null)
+            {
+                cameraFollow = camera.GetComponent<Combat.Cameras.CameraFollow2D>();
+            }
+
+            if (cameraFollow != null && playerController != null)
+            {
+                cameraFollow.Target = playerController.transform;
+                cameraFollow.enabled = true;
+                cameraFollow.SnapToTarget();
+            }
+
+        }
+
+        private bool BeginLandingRecovery(Camera camera)
+        {
+            if (recoveryComponent == null || playerController == null) return false;
+            IEnumerator recovery = TryInvokeRecovery(recoveryComponent, playerController, camera);
+            if (recovery == null) return false;
+            // Starting this coroutine directly runs its pose setup immediately.
+            StartCoroutine(RunRecoveryAndNotifyRoutine(StartCoroutine(recovery)));
+            return true;
+        }
+
+        private IEnumerator RunRecoveryAndNotifyRoutine(Coroutine recovery)
+        {
+            yield return recovery;
+            NotifyLandingComplete();
+        }
+
+        private void NotifyLandingComplete()
+        {
+            System.Action handler = OnLandingComplete;
+            if (handler != null)
+            {
+                handler();
+            }
+        }
+
+        /// <summary>
+        /// Ищет PlayRecovery(PlayerController2D, Camera) на компоненте восстановления рефлексией,
+        /// чтобы сценарий не ломался, если сигнатура у отдельного компонента иная.
+        /// </summary>
+        private IEnumerator TryInvokeRecovery(MonoBehaviour target, Combat.Player.PlayerController2D player, Camera camera)
+        {
+            if (target == null) return null;
+
+            System.Reflection.MethodInfo[] methods = target.GetType().GetMethods(
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic);
+
+            for (int i = 0; i < methods.Length; i++)
+            {
+                System.Reflection.MethodInfo method = methods[i];
+                if (!string.Equals(method.Name, "PlayRecovery", System.StringComparison.Ordinal)) continue;
+
+                System.Reflection.ParameterInfo[] parameters = method.GetParameters();
+                if (parameters.Length != 2) continue;
+                if (player != null && !parameters[0].ParameterType.IsInstanceOfType(player)) continue;
+                if (camera != null && !parameters[1].ParameterType.IsInstanceOfType(camera)) continue;
+
+                object result;
+                try
+                {
+                    result = method.Invoke(target, new object[] { player, camera });
+                }
+                catch (System.Exception exception)
+                {
+                    Debug.LogWarning("[IntroCutsceneSequencer] PlayRecovery invocation failed: " + exception.Message);
+                    return null;
+                }
+
+                return result as IEnumerator;
+            }
+
+            return null;
+        }
+
+        private void ResolveFallReferences()
+        {
+            if (ivoFallingVisual == null)
+            {
+                ivoFallingVisual = FindSceneTransformByName("IvoFallingVisual");
+            }
+            if (ivoFallingRenderer == null && ivoFallingVisual != null)
+            {
+                ivoFallingRenderer = ivoFallingVisual.GetComponent<SpriteRenderer>();
+            }
+            if (fallDriftAnchor == null)
+            {
+                fallDriftAnchor = FindSceneTransformByName("PitTopMoonlight_Light2D");
+            }
+            if (landingFeedback == null)
+            {
+                landingFeedback = UnityEngine.Object.FindAnyObjectByType<CutsceneLandingFeedback>(FindObjectsInactive.Include);
+            }
+            if (playerController == null)
+            {
+                playerController = UnityEngine.Object.FindAnyObjectByType<Combat.Player.PlayerController2D>(FindObjectsInactive.Include);
+            }
+            if (playerRoot == null && playerController != null)
+            {
+                playerRoot = playerController.gameObject;
+            }
+            if (!_hasPlayerAuthoredPosition && playerController != null)
+            {
+                _playerAuthoredPosition = playerController.transform.position;
+                _hasPlayerAuthoredPosition = true;
+            }
+            if (recoveryComponent == null)
+            {
+                recoveryComponent = FindSceneRecoveryComponent();
+            }
+            if (cutsceneCamera == null)
+            {
+                cutsceneCamera = ResolveCamera();
+            }
+            if (cameraFollow == null && cutsceneCamera != null)
+            {
+                cameraFollow = cutsceneCamera.GetComponent<Combat.Cameras.CameraFollow2D>();
+            }
+        }
+
+        private static Transform FindSceneTransformByName(string objectName)
+        {
+            Transform[] transforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include);
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                if (transforms[i] != null && string.Equals(transforms[i].name, objectName, System.StringComparison.Ordinal))
+                {
+                    return transforms[i];
+                }
+            }
+            return null;
+        }
+
+        private static MonoBehaviour FindSceneRecoveryComponent()
+        {
+            MonoBehaviour[] behaviours = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour != null && behaviour.GetType().Name == "IntroIvoRecovery2D")
+                {
+                    return behaviour;
+                }
+            }
+            return null;
+        }
+
+        private Camera ResolveCamera()
+        {
+            if (cutsceneCamera != null) return cutsceneCamera;
+            if (voidIntro != null)
+            {
+                Camera onController = voidIntro.GetComponent<Camera>();
+                if (onController != null) return onController;
+            }
+            return Camera.main;
+        }
+
+        private Vector3 CurrentFallBodyPosition()
+        {
+            if (leftSphere != null) return leftSphere.transform.position;
+            if (ivoFallingVisual != null) return ivoFallingVisual.position;
+            return Vector3.zero;
+        }
+
+        private Vector3 ResolveDriftAnchorPosition(Vector3 startPos)
+        {
+            if (fallDriftAnchor != null)
+            {
+                Vector3 anchor = fallDriftAnchor.position;
+                return new Vector3(anchor.x, anchor.y, startPos.z);
+            }
+
+            return new Vector3(fallbackDriftAnchorPosition.x, fallbackDriftAnchorPosition.y, startPos.z);
+        }
+
+        private void ApplyFallBodyPosition(Vector3 worldPos)
+        {
+            Vector3 pos = new Vector3(worldPos.x, worldPos.y, 0f);
+            FallBodyPosition = pos;
+
+            if (leftSphere != null && leftSphere.gameObject.activeSelf)
+            {
+                leftSphere.transform.position = new Vector3(pos.x, pos.y, leftSphere.transform.position.z);
+            }
+            if (ivoFallingVisual != null && ivoFallingVisual.gameObject.activeSelf)
+            {
+                ivoFallingVisual.position = new Vector3(pos.x, pos.y, ivoFallingVisual.position.z);
+            }
+        }
+
+        /// <summary>
+        /// Перекрёстное затухание: сфера теряет свечение и масштаб, падающий Иво проявляется.
+        /// </summary>
+        private void ApplyFallCrossfade(float progress01)
+        {
+            float t = Mathf.Clamp01(progress01);
+            float eased = t * t * (3f - 2f * t);
+
+            if (leftSphere != null)
+            {
+                leftSphere.SetScaleAndEmissionMultipliers(Mathf.Lerp(1f, 0.82f, eased), Mathf.Max(0f, 1f - eased));
+
+                if (t >= 1f && leftSphere.gameObject.activeSelf)
+                {
+                    leftSphere.SetTrailEmitting(false);
+                    leftSphere.SetAppearProgress(0f);
+                    leftSphere.gameObject.SetActive(false);
+                }
+            }
+
+            if (ivoFallingRenderer != null)
+            {
+                SetSpriteAlpha(ivoFallingRenderer, eased);
+            }
+        }
+
+        private void UpdateFallCamera(Vector3 bodyPos, float speedFactor)
+        {
+            if (voidIntro == null) return;
+
+            float leadY = fallCameraLeadY * speedFactor;
+            float swayMag = fallShakeAmplitude * speedFactor;
+            float swayX = Mathf.Sin(_fallElapsed * fallShakeFrequency) * swayMag;
+            float swayY = Mathf.Sin(_fallElapsed * (fallShakeFrequency * 1.45f) + 0.8f) * (swayMag * 0.65f);
+
+            voidIntro.SetScriptedCameraPosition(new Vector3(bodyPos.x + swayX, bodyPos.y - leadY + swayY, 0f));
+        }
+
+        /// <summary>
+        /// Плавно расширяет камеру на время падения, чтобы в кадр влезла фигура Иво и шахта.
+        /// </summary>
+        private void ApplyFallCameraZoom(float progress01)
+        {
+            if (fallCameraOrthoSize <= 0f) return;
+
+            Camera camera = cutsceneCamera != null ? cutsceneCamera : ResolveCamera();
+            if (camera == null || !camera.orthographic) return;
+
+            if (_fallZoomStartSize <= 0f)
+            {
+                _fallZoomStartSize = camera.orthographicSize;
+            }
+
+            camera.orthographicSize = Mathf.Lerp(_fallZoomStartSize, fallCameraOrthoSize, Mathf.Clamp01(progress01));
+        }
+
+        /// <summary>
+        /// Высота центра тела в момент контакта: реальный пол из рейкаста либо корректный резерв.
+        /// </summary>
+        private float ResolveLandingY(Vector3 bodyPos, out bool foundGround)
+        {
+            foundGround = false;
+            float halfHeight = Mathf.Max(0f, landingBodyHalfHeight);
+
+            float groundY;
+            if (landOnGround && TryFindGroundBelow(bodyPos, out groundY))
+            {
+                foundGround = true;
+                return groundY + halfHeight;
+            }
+
+            return FallbackGroundY + halfHeight;
+        }
+
+        private bool TryFindGroundBelow(Vector3 bodyPos, out float groundY)
+        {
+            groundY = float.NegativeInfinity;
+
+            int mask = groundMask.value != 0 ? groundMask.value : 1;
+            float distance = Mathf.Max(1f, maxFallDistance);
+
+            RaycastHit2D[] hits = Physics2D.RaycastAll(new Vector2(bodyPos.x, bodyPos.y), Vector2.down, distance, mask);
+            float bestDistance = float.PositiveInfinity;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit2D hit = hits[i];
+                if (hit.collider == null) continue;
+                if (hit.collider.isTrigger) continue;
+                // Только поверхности-пол, а не стены шахты
+                if (hit.normal.y < 0.55f) continue;
+                if (playerController != null && hit.collider.transform.IsChildOf(playerController.transform)) continue;
+
+                if (hit.distance < bestDistance)
+                {
+                    bestDistance = hit.distance;
+                    groundY = hit.point.y;
+                }
+            }
+
+            return bestDistance < float.PositiveInfinity;
+        }
+
+        private float FallbackGroundY => _hasPlayerAuthoredPosition ? _playerAuthoredPosition.y : fallbackLandingY;
+
+        private static void SetSpriteAlpha(SpriteRenderer renderer, float alpha)
+        {
+            if (renderer == null) return;
+            Color color = renderer.color;
+            color.a = Mathf.Clamp01(alpha);
+            renderer.color = color;
+        }
+
+private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
         {
             // 1. Возврат камеры к Омеге и Иво (после прохода мимо Альфы отключаем её, чтобы не мешала)
             yield return PanScriptedCameraRoutine(panLeftPos, returnPreviewCameraPos, panReturnDuration);

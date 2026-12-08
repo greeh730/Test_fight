@@ -257,6 +257,12 @@ namespace TestFight.Editor
             if (GUILayout.Button("+ Событие")) AddStep(CutsceneStepType.UnityEventAction);
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("+ Переворот камеры")) AddStep(CutsceneStepType.CameraRotate);
+            if (GUILayout.Button("+ Эффект/Взрыв")) AddStep(CutsceneStepType.SpawnPrefab);
+            if (GUILayout.Button("+ JoJo эффект")) AddStep(CutsceneStepType.JoJoOverlay);
+            EditorGUILayout.EndHorizontal();
+
             EditorGUILayout.EndVertical();
         }
 
@@ -270,9 +276,14 @@ namespace TestFight.Editor
             item.FindPropertyRelative("stepType").enumValueIndex = (int)type;
             item.FindPropertyRelative("stepLabel").stringValue = "";
             item.FindPropertyRelative("waitForCompletion").boolValue = true;
-            item.FindPropertyRelative("duration").floatValue = type == CutsceneStepType.CameraShake ? 0.35f : 1.0f;
+            item.FindPropertyRelative("duration").floatValue = type == CutsceneStepType.CameraShake ? 0.35f : (type == CutsceneStepType.CameraRotate ? 2.6f : 1.0f);
             item.FindPropertyRelative("changeOrthoSize").boolValue = true;
             item.FindPropertyRelative("targetOrthoSize").floatValue = 5.5f;
+            item.FindPropertyRelative("targetRotationZ").floatValue = 180f;
+            item.FindPropertyRelative("zoomPulseAmount").floatValue = 1.1f;
+            item.FindPropertyRelative("spawnDestroyAfter").floatValue = 3f;
+            item.FindPropertyRelative("showJoJoOverlay").boolValue = true;
+            item.FindPropertyRelative("joJoText").stringValue = "ゴ  ゴ  ゴ  ゴ";
             item.FindPropertyRelative("shakeIntensity").floatValue = 0.25f;
             item.FindPropertyRelative("moveSpeed").floatValue = 4.5f;
             item.FindPropertyRelative("autoFlipX").boolValue = true;
@@ -424,6 +435,32 @@ namespace TestFight.Editor
 
                 case CutsceneStepType.UnityEventAction:
                     EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("onExecute"), new GUIContent("Событие"));
+                    break;
+
+                case CutsceneStepType.CameraRotate:
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("targetRotationZ"), new GUIContent("Целевой угол Z (°)"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("duration"), new GUIContent("Длительность (сек)"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("shakeIntensity"), new GUIContent("Сила тряски при перевороте"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("zoomPulseAmount"), new GUIContent("Пульс зума"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("easeCurve"), new GUIContent("Кривая"));
+                    break;
+
+                case CutsceneStepType.SpawnPrefab:
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("prefabToSpawn"), new GUIContent("Префаб (взрыв/эффект)"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnPoint"), new GUIContent("Точка спавна"));
+                    if (stepProp.FindPropertyRelative("spawnPoint").objectReferenceValue == null)
+                    {
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnFallbackPos"), new GUIContent("Координаты XY"));
+                    }
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnDestroyAfter"), new GUIContent("Удалить через (сек, 0=нет)"));
+                    break;
+
+                case CutsceneStepType.JoJoOverlay:
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("showJoJoOverlay"), new GUIContent("Показать JoJo эффект"));
+                    if (stepProp.FindPropertyRelative("showJoJoOverlay").boolValue)
+                    {
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("joJoText"), new GUIContent("Текст символов"));
+                    }
                     break;
             }
         }
@@ -615,6 +652,9 @@ namespace TestFight.Editor
             CutsceneStepType.PlayAnimation => "Анимация",
             CutsceneStepType.SetObjectActive => "Вкл/Выкл объект",
             CutsceneStepType.UnityEventAction => "Событие",
+            CutsceneStepType.CameraRotate => "Переворот камеры",
+            CutsceneStepType.SpawnPrefab => "Эффект / Взрыв",
+            CutsceneStepType.JoJoOverlay => "JoJo эффект",
             _ => type.ToString()
         };
     }

@@ -191,6 +191,17 @@ namespace Combat.Player
         public float SprintSpeed => moveSpeed * sprintMultiplier;
         public float JumpForce => jumpForce;
         public float BaseGravityScale => baseGravityScale;
+        public bool IsGravityInverted { get; private set; }
+
+        public void SetGravityInverted(bool inverted)
+        {
+            IsGravityInverted = inverted;
+            transform.rotation = Quaternion.Euler(0f, 0f, inverted ? 180f : 0f);
+            if (_rb != null)
+            {
+                _rb.gravityScale = (inverted ? -1f : 1f) * Mathf.Abs(baseGravityScale);
+            }
+        }
         public LayerMask GroundLayer => groundLayer;
         public bool IsSprinting => _isSprinting || _kunaiRushActive;
         public bool IsSkidding => _isSkidding;
@@ -582,7 +593,7 @@ namespace Combat.Player
             }
 
             CheckGrounded();
-            CheckCornerRounding();
+            if (!IsGravityInverted) CheckCornerRounding();
 
             if (_kunaiRushActive)
             {
@@ -603,6 +614,11 @@ namespace Combat.Player
             {
                 HandleHorizontalMovement();
                 HandleJumpAndGravity();
+            }
+
+            if (IsGravityInverted && _rb != null && _rb.gravityScale > 0f)
+            {
+                _rb.gravityScale = -_rb.gravityScale;
             }
 
             if (IsRooted && _rb != null)
@@ -1290,13 +1306,17 @@ namespace Combat.Player
             if (hit.collider.GetComponent<LevelGeneration.EnemyBlockerBarrier2D>() != null)
                 return false;
 
-            // Направление нормали: угол наклона опоры (нормаль направлена вверх, уклон до ~53°)
-            if (hit.normal.y < 0.60f)
-                return false;
-
-            // Точка контакта должна быть строго под ногами игрока (не на уровне пояса или головы внутри стены)
-            if (hit.point.y > bounds.min.y + 0.08f)
-                return false;
+            // Направление нормали и точка контакта под ногами (учитываем перевёрнутую гравитацию)
+            if (IsGravityInverted)
+            {
+                if (hit.normal.y > -0.60f) return false;
+                if (hit.point.y < bounds.max.y - 0.08f) return false;
+            }
+            else
+            {
+                if (hit.normal.y < 0.60f) return false;
+                if (hit.point.y > bounds.min.y + 0.08f) return false;
+            }
 
             return true;
         }
@@ -1308,9 +1328,10 @@ namespace Combat.Player
             if (_col == null || _rb == null) return;
 
             Bounds bounds = _col.bounds;
+            float upVel = IsGravityInverted ? -_rb.linearVelocity.y : _rb.linearVelocity.y;
 
             // Если игрок активно летит вверх в прыжке или только что оттолкнулся — он не может считаться приземленным
-            if (_timeSinceJump < 0.08f || (_isJumping && _rb.linearVelocity.y > 0.15f))
+            if (_timeSinceJump < 0.08f || (_isJumping && upVel > 0.15f))
             {
                 IsGrounded = false;
                 _isEdgeSlipping = false;
@@ -1320,7 +1341,7 @@ namespace Combat.Player
             }
 
             float footInset = bounds.extents.x * 0.60f;
-            float footOriginY = bounds.min.y + 0.14f;
+            float footOriginY = IsGravityInverted ? (bounds.max.y - 0.14f) : (bounds.min.y + 0.14f);
             float footCheckDist = 0.14f + groundCheckDistance + 0.04f;
 
             // 3 вертикальных луча от нижней части тела вниз через ступни: Центр, Лево, Право
@@ -1337,7 +1358,8 @@ namespace Combat.Player
             bool validRight = hitRight.collider != null;
 
             // Shape cast для общей детекции с учетом формы коллайдера
-            int castCount = _col.Cast(Vector2.down, _groundFilter, _groundHits, groundCheckDistance);
+            Vector2 downDir = IsGravityInverted ? Vector2.up : Vector2.down;
+            int castCount = _col.Cast(downDir, _groundFilter, _groundHits, groundCheckDistance);
             bool castHitSurface = false;
             RaycastHit2D bestCastHit = default(RaycastHit2D);
             for (int i = 0; i < castCount; i++)
@@ -1393,7 +1415,7 @@ namespace Combat.Player
             }
 
             // Прилипание к спускам (Slope Down Snapping): работает ТОЛЬКО если игрок на пологом склоне и НЕ прыгает
-            if (!groundedNow && !_isEdgeSlipping && _wasGroundedLastFrame && !_isJumping && !_isDashing && _rb.linearVelocity.y <= 0.1f && _timeSinceJump > 0.1f)
+            if (!IsGravityInverted && !groundedNow && !_isEdgeSlipping && _wasGroundedLastFrame && !_isJumping && !_isDashing && _rb.linearVelocity.y <= 0.1f && _timeSinceJump > 0.1f)
             {
                 int snapCount = _col.Cast(Vector2.down, _groundFilter, _groundHits, slopeDownSnapDistance);
                 for (int i = 0; i < snapCount; i++)
@@ -1439,7 +1461,7 @@ namespace Combat.Player
                 _currentSurfaceFriction = 1f;
             }
 
-            if (IsGrounded && _rb.linearVelocity.y <= 0.05f)
+            if (IsGrounded && upVel <= 0.05f)
             {
                 _isJumping = false;
             }
@@ -1471,7 +1493,8 @@ namespace Combat.Player
 
         private RaycastHit2D RaycastFootGround(Vector2 origin, float distance, Bounds bounds)
         {
-            int hitCount = Physics2D.Raycast(origin, Vector2.down, _groundFilter, _footRayHits, distance);
+            Vector2 downDir = IsGravityInverted ? Vector2.up : Vector2.down;
+            int hitCount = Physics2D.Raycast(origin, downDir, _groundFilter, _footRayHits, distance);
             for (int i = 0; i < hitCount; i++)
             {
                 var hit = _footRayHits[i];
@@ -1619,14 +1642,16 @@ namespace Combat.Player
             }
 
             // 2. Управление гравитацией (Apex Floatiness + Snappy Fall)
+            float gSign = IsGravityInverted ? -1f : 1f;
+            float upVel = IsGravityInverted ? -_rb.linearVelocity.y : _rb.linearVelocity.y;
             bool isAtApex = enableApexHang && Mathf.Abs(_rb.linearVelocity.y) < apexVelocityThreshold && !_isDashing;
 
             if (isAtApex)
             {
                 // Зависание в пике (как в Celeste): сниженная гравитация на мгновение в наивысшей точке
-                _rb.gravityScale = baseGravityScale * apexGravityMultiplier;
+                _rb.gravityScale = gSign * baseGravityScale * apexGravityMultiplier;
             }
-            else if (_rb.linearVelocity.y < -0.01f)
+            else if (upVel < -0.01f)
             {
                 // Падение вниз: гравитация выше для четкого приземления
                 float mult = fallMultiplier;
@@ -1634,21 +1659,28 @@ namespace Combat.Player
                 {
                     mult *= fastFallMultiplier; // Быстрое падение на S
                 }
-                _rb.gravityScale = baseGravityScale * mult;
+                _rb.gravityScale = gSign * baseGravityScale * mult;
             }
-            else if (_rb.linearVelocity.y > 0.01f && !_jumpHeld)
+            else if (upVel > 0.01f && !_jumpHeld)
             {
                 // Раннее отпускание кнопки прыжка (короткий прыжок)
-                _rb.gravityScale = baseGravityScale * lowJumpMultiplier;
+                _rb.gravityScale = gSign * baseGravityScale * lowJumpMultiplier;
             }
             else
             {
                 // Обычный подъем
-                _rb.gravityScale = baseGravityScale;
+                _rb.gravityScale = gSign * baseGravityScale;
             }
 
             // 3. Ограничение предельной скорости падения (Terminal Velocity)
-            if (_rb.linearVelocity.y < -maxFallSpeed)
+            if (IsGravityInverted)
+            {
+                if (_rb.linearVelocity.y > maxFallSpeed)
+                {
+                    _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, maxFallSpeed);
+                }
+            }
+            else if (_rb.linearVelocity.y < -maxFallSpeed)
             {
                 _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, -maxFallSpeed);
             }
@@ -1657,7 +1689,7 @@ namespace Combat.Player
         private void ExecuteJump()
         {
             _wasSprintingWhenJumped = _isSprinting || (_sprintHeld && Mathf.Abs(_horizontalInput) > 0.05f);
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce);
+            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce * (IsGravityInverted ? -1f : 1f));
             _jumpBufferTimer = 0f;
             _coyoteTimer = 0f;
             _timeSinceJump = 0f;
@@ -1686,7 +1718,7 @@ namespace Combat.Player
             if (maxAirJumps <= 0 || _airJumpsLeft <= 0) return;
             _airJumpsLeft--;
             _wasSprintingWhenJumped = _wasSprintingWhenJumped || _sprintHeld;
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce * airJumpForceMultiplier);
+            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce * airJumpForceMultiplier * (IsGravityInverted ? -1f : 1f));
             _jumpBufferTimer = 0f;
             _coyoteTimer = 0f;
             _timeSinceJump = 0f;

@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/ShowcaseAndBattle.unity
     guid: 2e9e2c186ec7a97419a91238d7980cdf
+  - enabled: 1
+    path: Assets/Scenes/MockupLevelComparison.unity
+    guid: d126ec3dec47c2d4fa29faa337b6668f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
