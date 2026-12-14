@@ -3,6 +3,8 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Combat.Player;
+using Combat.Props;
+using static Combat.Props.ShopUpgrade2D;
 
 namespace Combat.Save
 {
@@ -98,7 +100,11 @@ namespace Combat.Save
 
                 var player = FindAnyObjectByType<PlayerController2D>();
                 var playerHealth = FindAnyObjectByType<PlayerHealth2D>();
-                var playerStamina = FindAnyObjectByType<PlayerStamina2D>();
+                saveData.player.archeBalance = ArcheParticlePickup.CollectedArche;
+                saveData.player.collectedArcheCells = ArcheCellPickup.GetCollectedCells();
+                saveData.player.purchasedShopUpgrades = ShopUpgrade2D.GetPurchases();
+                saveData.player.astralUnlocked = AstralUnlockPickup.IsUnlocked;
+                saveData.player.soulLinkUnlocked = SoulLinkUnlockPickup.IsUnlocked;
                 if (player != null)
                 {
                     saveData.player.Position = player.transform.position;
@@ -109,12 +115,13 @@ namespace Combat.Save
                     saveData.player.health = playerHealth.CurrentHealth;
                     saveData.player.maxHealth = playerHealth.MaxHealth;
                     saveData.player.isDead = playerHealth.IsDead;
-                }
-                if (playerStamina != null)
-                {
-                    saveData.player.stamina = playerStamina.CurrentStamina;
-                    saveData.player.maxStamina = playerStamina.MaxStamina;
-                    saveData.player.isExhausted = playerStamina.IsExhausted;
+                    saveData.player.healthUpgrades = playerHealth.HealthUpgradeCount;
+                    saveData.player.damageUpgrades = playerHealth.DamageUpgradeCount;
+                    saveData.player.speedUpgrades = playerHealth.SpeedUpgradeCount;
+                    saveData.player.hasCustomShopTotals = true;
+                    saveData.player.healthShopTotal = playerHealth.GetShopBonuses(UpgradeKind.Health);
+                    saveData.player.damageShopTotal = playerHealth.GetShopBonuses(UpgradeKind.Damage);
+                    saveData.player.speedShopTotal = playerHealth.GetShopBonuses(UpgradeKind.Speed);
                 }
 
                 // 2. Сохранение Врага
@@ -188,14 +195,19 @@ namespace Combat.Save
                 // 1. Восстановление Игрока
                 var player = FindAnyObjectByType<PlayerController2D>();
                 var playerHealth = FindAnyObjectByType<PlayerHealth2D>();
-                var playerStamina = FindAnyObjectByType<PlayerStamina2D>();
+                ArcheParticlePickup.RestoreBalance(saveData.player.archeBalance);
+                ArcheCellPickup.RestoreCollectedCells(saveData.player.collectedArcheCells);
+                ShopUpgrade2D.RestorePurchases(saveData.player.purchasedShopUpgrades);
+                AstralUnlockPickup.RestoreUnlock(saveData.player.astralUnlocked);
+                SoulLinkUnlockPickup.RestoreUnlock(saveData.player.soulLinkUnlocked);
                 if (playerHealth != null)
                 {
+                    var progress = saveData.player;
+                    playerHealth.RestoreShopUpgrades(progress.healthUpgrades, progress.damageUpgrades, progress.speedUpgrades,
+                        progress.GetShopTotal(UpgradeKind.Health, progress.healthUpgrades, progress.healthShopTotal),
+                        progress.GetShopTotal(UpgradeKind.Damage, progress.damageUpgrades, progress.damageShopTotal),
+                        progress.GetShopTotal(UpgradeKind.Speed, progress.speedUpgrades, progress.speedShopTotal));
                     playerHealth.RestoreState(saveData.player.Position, saveData.player.health, saveData.player.isDead);
-                }
-                if (playerStamina != null)
-                {
-                    playerStamina.RestoreState(saveData.player.stamina, saveData.player.isExhausted);
                 }
                 if (player != null)
                 {

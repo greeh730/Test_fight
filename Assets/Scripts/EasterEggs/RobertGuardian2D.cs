@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Combat;
 using Combat.Player;
 using Combat.Common;
 
@@ -27,26 +28,25 @@ namespace EasterEggs
         }
 
         [Header("--- Robert Visuals ---")]
+        [SerializeField] private bool cutsceneActor;
+
         [Tooltip("Спрайт Роберта (T-pose)")]
         [SerializeField] private Sprite robertSprite;
 
         [Tooltip("Множитель масштаба Роберта (ТЗ: x2 размер)")]
         [SerializeField] private float scaleMultiplier = 2.0f;
 
-        [Header("--- Fireball Barrage Attack ---")]
-        [Tooltip("Префаб огненного шара")]
-        [SerializeField] private GameObject fireballPrefab;
-
-        [Tooltip("Интервал между выстрелами фаерболов (сек)")]
+        [Header("--- Barrage Attack ---")]
+        [Tooltip("Интервал между выстрелами (сек)")]
         [SerializeField] private float fireRate = 0.28f;
 
-        [Tooltip("Прямой урон одного фаербола (ТЗ: должны убивать)")]
+        [Tooltip("Прямой урон одного снаряда (ТЗ: должны убивать)")]
         [SerializeField] private float fireballDamage = 25f;
 
-        [Tooltip("Скорость полёта фаербола Роберта")]
+        [Tooltip("Скорость полёта снаряда Роберта")]
         [SerializeField] private float fireballSpeed = 16f;
 
-        [Tooltip("Угол случайного разброса фаерболов в градусах")]
+        [Tooltip("Угол случайного разброса снарядов в градусах")]
         [SerializeField] private float spreadAngle = 12f;
 
         [Header("--- Movement & Hovering ---")]
@@ -113,6 +113,11 @@ namespace EasterEggs
 
         private void Awake()
         {
+            var pool = Combat.Environment.LevelLightingPool.For(gameObject.scene);
+            if (pool && TryGetComponent<UnityEngine.Rendering.Universal.Light2D>(out var light))
+                pool.robert.Apply(light);
+            if (cutsceneActor) return;
+
             if (Instance == null)
             {
                 Instance = this;
@@ -151,23 +156,19 @@ namespace EasterEggs
             // Масштабирование x2
             transform.localScale = Vector3.one * scaleMultiplier;
 
-            // Загрузка префаба фаербола
-            if (fireballPrefab == null)
-            {
-                fireballPrefab = Resources.Load<GameObject>("Prefabs/Fireball");
-            }
-
             EnsureSpeechBubble();
             SetDormantState();
         }
 
         private void Start()
         {
+            if (cutsceneActor) return;
             FindDetectorAndPlayer();
         }
 
         private void OnEnable()
         {
+            if (cutsceneActor) return;
             FindDetectorAndPlayer();
             if (_detector != null)
             {
@@ -390,6 +391,7 @@ namespace EasterEggs
 
         private void Update()
         {
+            if (cutsceneActor) return;
             if (_bannerVisibleTimer > 0f)
             {
                 _bannerVisibleTimer -= Time.deltaTime;
@@ -491,7 +493,7 @@ namespace EasterEggs
 
         private void ShootHostileFireball()
         {
-            if (fireballPrefab == null || _playerTransform == null) return;
+            if (_playerTransform == null) return;
 
             // Направление на игрока с разбросом
             Vector2 baseDir = (_playerTransform.position - transform.position).normalized;
@@ -499,18 +501,89 @@ namespace EasterEggs
             Vector2 finalDir = Quaternion.Euler(0f, 0f, randomSpread) * baseDir;
 
             Vector3 spawnOrigin = transform.position + (Vector3)finalDir * 0.8f;
-            GameObject fbGo = Instantiate(fireballPrefab, spawnOrigin, Quaternion.identity);
-
-            var projectile = fbGo.GetComponent<Magic.FireballProjectile>();
-            if (projectile != null)
-            {
-                projectile.Initialize(transform, finalDir, fireballSpeed, 1.25f, fireballDamage);
-                projectile.SetHostileToPlayer(true, fireballDamage);
-            }
+            GameObject orbGo = new GameObject("Robert_Orb");
+            orbGo.transform.position = spawnOrigin;
+            var projectile = orbGo.AddComponent<RobertOrbProjectile>();
+            projectile.Initialize(finalDir, fireballSpeed, fireballDamage);
 
             if (Combat.Audio.SoundManager.Instance != null)
             {
-                Combat.Audio.SoundManager.Instance.PlayFireball(0.85f);
+                Combat.Audio.SoundManager.Instance.PlayExplosion(0.4f);
+            }
+        }
+
+        private sealed class RobertOrbProjectile : MonoBehaviour
+        {
+            private static Sprite _orbSprite;
+            private Vector2 _dir;
+            private float _speed;
+            private float _damage;
+            private float _lifetime = 4f;
+
+            public void Initialize(Vector2 dir, float speed, float damage)
+            {
+                _dir = dir.sqrMagnitude > 0.001f ? dir.normalized : Vector2.down;
+                _speed = speed;
+                _damage = damage;
+
+                if (_orbSprite == null)
+                {
+                    _orbSprite = CreateOrbSprite(32);
+                }
+
+                var sr = gameObject.AddComponent<SpriteRenderer>();
+                sr.sprite = _orbSprite;
+                sr.color = new Color(1f, 0.25f, 0.12f, 1f);
+                sr.sortingOrder = 95;
+                transform.localScale = Vector3.one * 0.65f;
+            }
+
+            private void Update()
+            {
+                transform.position += (Vector3)(_dir * (_speed * Time.deltaTime));
+                _lifetime -= Time.deltaTime;
+                if (_lifetime <= 0f)
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+
+                Collider2D hit = Physics2D.OverlapCircle(transform.position, 0.35f);
+                if (hit != null)
+                {
+                    var playerHealth = hit.GetComponentInParent<PlayerHealth2D>();
+                    if (playerHealth != null)
+                    {
+                        var atk = new AttackConfig
+                        {
+                            attackName = "RobertOrb",
+                            damage = _damage,
+                            knockbackForce = new Vector2(6f, 2f),
+                            targetedZones = CombatZone.Mid
+                        };
+                        playerHealth.TakeHit(atk, CombatZone.Mid, transform.position, _dir);
+                        Destroy(gameObject);
+                    }
+                }
+            }
+
+            private static Sprite CreateOrbSprite(int size)
+            {
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                float r = size * 0.48f;
+                Vector2 c = new Vector2(size * 0.5f, size * 0.5f);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), c);
+                        float a = Mathf.Clamp01(1f - d / r);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                    }
+                }
+                tex.Apply();
+                return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
             }
         }
 

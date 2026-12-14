@@ -66,17 +66,6 @@ namespace Combat.Player
         [Tooltip("Множитель силы прыжка в воздухе")]
         [SerializeField] private float airJumpForceMultiplier = 0.92f;
 
-        [Header("--- Jump Stamina Cost (Расход выносливости) ---")]
-        [Tooltip("Процент от максимальной выносливости, отнимаемый за прыжок с земли (0..100%). Например: 25 = 25%")]
-        [Range(0f, 100f)]
-        [SerializeField] private float jumpStaminaPercent = 25f;
-
-        [Tooltip("Разделять расход выносливости для прыжка в воздухе (двойного прыжка)")]
-        [SerializeField] private bool separateAirJumpStamina = false;
-
-        [Tooltip("Процент от максимальной выносливости, отнимаемый за прыжок в воздухе (0..100%). Например: 25 = 25%")]
-        [Range(0f, 100f)]
-        [SerializeField] private float airJumpStaminaPercent = 25f;
 
         [Tooltip("Включить парение/зависание в наивысшей точке прыжка (эффект Celeste)")]
         [SerializeField] private bool enableApexHang = true;
@@ -109,8 +98,6 @@ namespace Combat.Player
         [Tooltip("Количество рывков в воздухе до приземления")]
         [SerializeField] private int maxAirDashes = 1;
 
-        [Tooltip("Расход выносливости на совершение рывка")]
-        [SerializeField] private float dashStaminaCost = 18f;
 
         [Header("--- Glitch Dash (Телепорт + Глюк экрана) ---")]
         [Tooltip("Дистанция телепортации вперёд при Глюк-дэше (в метрах)")]
@@ -159,37 +146,27 @@ namespace Combat.Player
         [SerializeField] private float etherealLiftOffImpulse = 1.6f;
         [SerializeField] private float etherealOpenSkyMaxHeight = 14f;
 
-        [Header("--- Backstep (Отскок назад) ---")]
-        [SerializeField] private bool enableBackstep = true;
-        [SerializeField] private KeyCode backstepKey = KeyCode.C;
-        [SerializeField] private KeyCode altBackstepKey = KeyCode.LeftAlt;
-        [SerializeField] private float backstepSpeedX = 11.5f;
-        [SerializeField] private float backstepHopVelocityY = 11.5f;
-        [SerializeField] private float backstepDuration = 0.34f;
-        [SerializeField] private float backstepCooldown = 0.42f;
-        [SerializeField] private float backstepStaminaCost = 10f;
-        [SerializeField] private float backstepInvulnDuration = 0.18f;
-
         // Components
         private Rigidbody2D _rb;
+        private PlayerHealth2D _shopUpgrades;
         private Collider2D _col;
         private SpriteRenderer _sr;
         private ContactFilter2D _groundFilter;
         private readonly RaycastHit2D[] _groundHits = new RaycastHit2D[8];
         private readonly RaycastHit2D[] _footRayHits = new RaycastHit2D[8];
+        private Vector2 _groundNormal = Vector2.up;
+        private bool _isOnSlope;
+        private bool _wasOnSlopeLastFrame;
 
         // State
         public bool IsGrounded { get; private set; }
         public bool IsCrouching { get; private set; }
         public bool IsJumping => _isJumping;
         public bool IsDashing => _isDashing;
-        public bool IsBackstepping => _isBackstepping;
-        public bool IsMobilityInvulnerable => _mobilityInvulnTimer > 0f;
-        public bool IsKunaiRushing => _kunaiRushActive;
-        public bool IsAnchorRecalling => _anchorRecallActive;
-        public float MoveSpeed => moveSpeed;
-        public float SprintSpeed => moveSpeed * sprintMultiplier;
-        public float JumpForce => jumpForce;
+        public float MoveSpeed => moveSpeed * (_shopUpgrades ? _shopUpgrades.ShopMovementMultiplier : 1f);
+        public float SprintSpeed => MoveSpeed * sprintMultiplier;
+        // Jump height scales with the square of launch speed at fixed gravity.
+        public float JumpForce => jumpForce * Mathf.Sqrt(_shopUpgrades ? _shopUpgrades.ShopJumpHeightMultiplier : 1f);
         public float BaseGravityScale => baseGravityScale;
         public bool IsGravityInverted { get; private set; }
 
@@ -203,7 +180,7 @@ namespace Combat.Player
             }
         }
         public LayerMask GroundLayer => groundLayer;
-        public bool IsSprinting => _isSprinting || _kunaiRushActive;
+        public bool IsSprinting => _isSprinting;
         public bool IsSkidding => _isSkidding;
         public bool IsEdgeSlipping => _isEdgeSlipping;
         public float EdgeSlipDirection => _edgeSlipDirection;
@@ -217,44 +194,6 @@ namespace Combat.Player
         public event System.Action OnDashStarted;
         public event System.Action OnJumpStarted;
 
-        // Stamina Properties
-        public float JumpStaminaPercent
-        {
-            get => jumpStaminaPercent;
-            set => jumpStaminaPercent = Mathf.Clamp(value, 0f, 100f);
-        }
-
-        public bool SeparateAirJumpStamina
-        {
-            get => separateAirJumpStamina;
-            set => separateAirJumpStamina = value;
-        }
-
-        public float AirJumpStaminaPercent
-        {
-            get => separateAirJumpStamina ? airJumpStaminaPercent : jumpStaminaPercent;
-            set => airJumpStaminaPercent = Mathf.Clamp(value, 0f, 100f);
-        }
-
-        public float GetNormalizedJumpStamina(bool isAirJump)
-        {
-            float raw = (isAirJump && separateAirJumpStamina) ? airJumpStaminaPercent : jumpStaminaPercent;
-            float normalized = raw > 1f ? (raw / 100f) : raw;
-            return Mathf.Clamp01(normalized);
-        }
-
-        private void OnValidate()
-        {
-            // Auto-migrate legacy 0..1 serialized values (e.g. 0.25 -> 25)
-            if (jumpStaminaPercent > 0f && jumpStaminaPercent <= 1f)
-            {
-                jumpStaminaPercent *= 100f;
-            }
-            if (airJumpStaminaPercent > 0f && airJumpStaminaPercent <= 1f)
-            {
-                airJumpStaminaPercent *= 100f;
-            }
-        }
 
         private float _horizontalInput;
         private bool _jumpPressed;
@@ -317,106 +256,15 @@ namespace Combat.Player
 
         private void AbortSpecialMobility()
         {
-            if (_anchorRecallActive)
-            {
-                StopAnchorRecall();
-            }
-            if (_kunaiRushActive)
-            {
-                StopKunaiRush();
-            }
             if (_isDashing)
             {
                 _isDashing = false;
                 if (_rb != null) _rb.gravityScale = baseGravityScale;
             }
-            if (_isBackstepping)
-            {
-                _isBackstepping = false;
-                _backstepTimer = 0f;
-                if (_rb != null) _rb.gravityScale = baseGravityScale;
-            }
         }
 
-        private bool _anchorRecallActive;
-        private Vector2 _anchorRecallVelocity;
-
-        public void SetAnchorRecallState(bool active, Vector2 velocity)
-        {
-            _anchorRecallActive = active;
-            _anchorRecallVelocity = velocity;
-            if (!active && _rb != null)
-            {
-                _rb.gravityScale = baseGravityScale;
-            }
-        }
-
-        public void StopAnchorRecall()
-        {
-            if (!_anchorRecallActive) return;
-            _anchorRecallActive = false;
-            _anchorRecallVelocity = Vector2.zero;
-            if (_rb != null) _rb.gravityScale = baseGravityScale;
-        }
-
-        private bool _kunaiRushActive;
-        private Vector2 _kunaiRushVelocity;
-        private bool _kunaiRushZeroGravity;
-        private bool _kunaiRushSetVerticalVelocity;
-        private float _kunaiRushPendingVy;
-
-        public void SetKunaiRushState(bool active, Vector2 velocity, bool zeroGravity, bool setVerticalVelocity = false)
-        {
-            _kunaiRushActive = active;
-            _kunaiRushVelocity = velocity;
-            _kunaiRushZeroGravity = zeroGravity;
-            if (setVerticalVelocity)
-            {
-                _kunaiRushSetVerticalVelocity = true;
-                _kunaiRushPendingVy = velocity.y;
-            }
-            if (!active)
-            {
-                _kunaiRushSetVerticalVelocity = false;
-                _kunaiRushPendingVy = 0f;
-                if (_rb != null)
-                {
-                    _rb.gravityScale = baseGravityScale;
-                }
-            }
-        }
-
-        public void StopKunaiRush()
-        {
-            if (!_kunaiRushActive) return;
-            _kunaiRushActive = false;
-            _kunaiRushVelocity = Vector2.zero;
-            _kunaiRushZeroGravity = false;
-            _kunaiRushSetVerticalVelocity = false;
-            _kunaiRushPendingVy = 0f;
-            if (_rb != null) _rb.gravityScale = baseGravityScale;
-        }
-
-        public void TriggerKunaiJuiceScale(float scaleXMult, float scaleYMult)
-        {
-            if (!enableJuiceSquashStretch) return;
-            _targetScale = new Vector3(_baseScale.x * scaleXMult, _baseScale.y * scaleYMult, _baseScale.z);
-        }
-
-        public bool IsPressingJumpOrCancelInput(float rushDirX)
-        {
-            if (_jumpBufferTimer > 0f) return true;
-            if (Mathf.Abs(rushDirX) > 0.05f && _horizontalInput * Mathf.Sign(rushDirX) < -0.5f) return true;
-            return false;
-        }
-
-        // Dash & Backstep State
-        private bool _isBackstepping;
-        private float _backstepTimer;
-        private float _backstepCooldownTimer;
-        private float _backstepDir = -1f;
-        private float _backstepSparkleTimer;
-        private float _mobilityInvulnTimer;
+        // Dash State
+        private float _dodgeCheckTimer;
         private bool _isDashing;
         private float _dashTimer;
         private float _dashCooldownTimer;
@@ -444,7 +292,6 @@ namespace Combat.Player
         private Vector3 _faceBaseLocalPos = new Vector3(0.16f, 0.14f, 0f);
         private Vector3 _faceBaseLocalScale = new Vector3(0.45f, 0.26f, 1f);
         private float _currentFacing = 1f;
-        private PlayerStamina2D _stamina;
 
         public float CurrentFacing => _currentFacing;
         public bool FaceMouseCursor { get => faceMouseCursor; set => faceMouseCursor = value; }
@@ -472,6 +319,7 @@ namespace Combat.Player
 
         private void Awake()
         {
+            _shopUpgrades = GetComponent<PlayerHealth2D>();
             _rb = GetComponent<Rigidbody2D>();
             _col = GetComponent<Collider2D>();
             _sr = GetComponent<SpriteRenderer>();
@@ -486,7 +334,6 @@ namespace Combat.Player
                 _faceBaseLocalScale = faceTransform.localScale;
             }
 
-            _stamina = GetComponent<PlayerStamina2D>();
             _animController = GetComponent<PlayerAnimationController2D>();
 
             _groundFilter = new ContactFilter2D();
@@ -585,28 +432,10 @@ namespace Combat.Player
                 ExitEtherealFlightState();
             }
 
-            if (_anchorRecallActive)
-            {
-                HandleAnchorRecallPhysics();
-                _wasGroundedLastFrame = false;
-                return;
-            }
-
             CheckGrounded();
             if (!IsGravityInverted) CheckCornerRounding();
 
-            if (_kunaiRushActive)
-            {
-                HandleKunaiRushPhysics();
-                _wasGroundedLastFrame = IsGrounded;
-                return;
-            }
-
-            if (_isBackstepping)
-            {
-                HandleBackstepMovement();
-            }
-            else if (_isDashing)
+            if (_isDashing)
             {
                 HandleDashMovement();
             }
@@ -651,7 +480,6 @@ namespace Combat.Player
             bool aPressedThisFrame = false;
             bool dPressedThisFrame = false;
             bool shiftPressedThisFrame = false;
-            bool backstepPressedThisFrame = false;
 
 #if ENABLE_INPUT_SYSTEM
             var kb = UnityEngine.InputSystem.Keyboard.current;
@@ -665,7 +493,6 @@ namespace Combat.Player
 
                 if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) shiftHold = true;
                 if (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame) shiftPressedThisFrame = true;
-                if (kb.cKey.wasPressedThisFrame || kb.leftAltKey.wasPressedThisFrame) backstepPressedThisFrame = true;
 
                 if (kb.wKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
                     jumpDown = true;
@@ -696,8 +523,6 @@ namespace Combat.Player
 
                 if (gp.buttonEast.wasPressedThisFrame || gp.rightTrigger.wasPressedThisFrame)
                     shiftPressedThisFrame = true;
-                if (gp.buttonWest.wasPressedThisFrame)
-                    backstepPressedThisFrame = true;
             }
 #endif
 
@@ -709,13 +534,6 @@ namespace Combat.Player
                 if (!dPressedThisFrame && (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow))) dPressedThisFrame = true;
                 if (!shiftPressedThisFrame && (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))) shiftPressedThisFrame = true;
                 if (!shiftHold && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))) shiftHold = true;
-                if (!backstepPressedThisFrame &&
-                    ((backstepKey != KeyCode.None && Input.GetKeyDown(backstepKey)) ||
-                     (altBackstepKey != KeyCode.None && Input.GetKeyDown(altBackstepKey))))
-                {
-                    backstepPressedThisFrame = true;
-                }
-
                 if (!jumpDown && (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow)))
                     jumpDown = true;
                 if (!jumpHold && (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.UpArrow)))
@@ -736,14 +554,13 @@ namespace Combat.Player
                 aPressedThisFrame = false;
                 dPressedThisFrame = false;
                 shiftPressedThisFrame = false;
-                backstepPressedThisFrame = false;
             }
             else if (Combat.Tutorial.PlayerCapabilityController.Instance != null)
             {
                 var caps = Combat.Tutorial.PlayerCapabilityController.Instance;
                 if (!caps.AllowMovement) h = 0f;
                 if (!caps.AllowJump) { jumpDown = false; jumpHold = false; }
-                if (!caps.AllowDash) { shiftHold = false; aPressedThisFrame = false; dPressedThisFrame = false; shiftPressedThisFrame = false; backstepPressedThisFrame = false; }
+                if (!caps.AllowDash) { shiftHold = false; aPressedThisFrame = false; dPressedThisFrame = false; shiftPressedThisFrame = false; }
             }
 
             if (IsRooted)
@@ -755,7 +572,6 @@ namespace Combat.Player
                 aPressedThisFrame = false;
                 dPressedThisFrame = false;
                 shiftPressedThisFrame = false;
-                backstepPressedThisFrame = false;
             }
 
             _horizontalInput = Mathf.Clamp(h, -1f, 1f);
@@ -779,11 +595,6 @@ namespace Combat.Player
                 if (jumpDown)
                 {
                     _jumpBufferTimer = jumpBufferTime;
-                }
-
-                if (backstepPressedThisFrame && CanBackstep())
-                {
-                    StartBackstep();
                 }
 
                 // Детекция двойного тапа A / D и Shift
@@ -840,26 +651,19 @@ namespace Combat.Player
         private bool CanDash()
         {
             if (!IsDashEnabled()) return false;
-            if (_anchorRecallActive) return false;
             if (IsRooted || IsAttackLocked) return false;
             if (_isDashing) return false;
             if (_dashCooldownTimer > 0f) return false;
             if (!IsGrounded && _airDashesLeft <= 0) return false;
-            if (_stamina != null && (_stamina.IsExhausted || !_stamina.CanAfford(dashStaminaCost))) return false;
             return true;
         }
 
         private void StartDash(float direction)
         {
             if (!IsDashEnabled()) return;
-            if (_stamina != null)
-            {
-                _stamina.ConsumeForAction("Dash", dashStaminaCost);
-            }
 
-            float speedMult = _stamina != null ? _stamina.ActionSpeedMultiplier : 1.0f;
             _dashDirection = direction;
-            _dashCooldownTimer = dashCooldown / speedMult;
+            _dashCooldownTimer = dashCooldown;
             OnDashStarted?.Invoke();
 
             if (!IsGrounded)
@@ -869,17 +673,17 @@ namespace Combat.Player
 
             if (IsGlitchDashActive())
             {
-                ExecuteGlitchDash(direction, speedMult);
+                ExecuteGlitchDash(direction);
                 return;
             }
 
             _isDashing = true;
-            _dashTimer = dashDuration / speedMult;
+            _dashTimer = dashDuration;
             _dodgeCheckTimer = 0f;
             CheckSpatialDodgeReward();
 
             _rb.gravityScale = 0f;
-            _rb.linearVelocity = new Vector2(_dashDirection * dashSpeed * speedMult, 0f);
+            _rb.linearVelocity = new Vector2(_dashDirection * dashSpeed, 0f);
 
             // Сочный горизонтальный stretch при рывке
             if (enableJuiceSquashStretch)
@@ -888,13 +692,13 @@ namespace Combat.Player
             }
         }
 
-        private void ExecuteGlitchDash(float direction, float speedMult)
+        private void ExecuteGlitchDash(float direction)
         {
             float dirSign = Mathf.Sign(direction != 0f ? direction : _currentFacing);
             SetFacing(dirSign);
 
             Vector3 oldPos = transform.position;
-            float maxDist = glitchDashDistance * Mathf.Clamp(speedMult, 0.75f, 1.35f);
+            float maxDist = glitchDashDistance;
             float allowedDist = maxDist;
 
             if (_col != null)
@@ -969,9 +773,8 @@ namespace Combat.Player
 
         private void HandleDashMovement()
         {
-            float speedMult = _stamina != null ? _stamina.ActionSpeedMultiplier : 1.0f;
             _dashTimer -= Time.fixedDeltaTime;
-            _rb.linearVelocity = new Vector2(_dashDirection * dashSpeed * speedMult, 0f);
+            _rb.linearVelocity = new Vector2(_dashDirection * dashSpeed, 0f);
 
             _dodgeCheckTimer -= Time.fixedDeltaTime;
             if (_dodgeCheckTimer <= 0f)
@@ -984,7 +787,7 @@ namespace Combat.Player
             {
                 _isDashing = false;
                 // Сохраняем приятную остаточную инерцию (carry-over)
-                _rb.linearVelocity = new Vector2(_dashDirection * moveSpeed * MoveSpeedMultiplier * 1.15f * speedMult, 0f);
+                _rb.linearVelocity = new Vector2(_dashDirection * moveSpeed * MoveSpeedMultiplier * 1.15f, 0f);
                 _rb.gravityScale = baseGravityScale;
             }
         }
@@ -1072,93 +875,6 @@ namespace Combat.Player
             }
         }
 
-        // =========================================================================
-        // ОТСКОК НАЗАД (BACKSTEP)
-        // =========================================================================
-
-        private bool CanBackstep()
-        {
-            if (!enableBackstep || !IsGrounded) return false;
-            if (_anchorRecallActive || _isBackstepping || IsDashing) return false;
-            if (_backstepCooldownTimer > 0f) return false;
-            if (IsRooted || IsAttackLocked || IsHitstunned) return false;
-            if (Magic.EtherealSpell.IsPlayerEthereal || Magic.SoulLinkSpell.IsSelectingTargets) return false;
-            if (_stamina != null && (_stamina.IsExhausted || !_stamina.CanAfford(backstepStaminaCost))) return false;
-            return true;
-        }
-
-        private void StartBackstep()
-        {
-            if (_stamina != null)
-            {
-                _stamina.ConsumeForAction("Backstep", backstepStaminaCost);
-            }
-
-            _backstepDir = -Mathf.Sign(_currentFacing != 0f ? _currentFacing : 1f);
-            _isBackstepping = true;
-            _backstepTimer = backstepDuration;
-            _backstepCooldownTimer = backstepCooldown;
-            _mobilityInvulnTimer = Mathf.Max(_mobilityInvulnTimer, backstepInvulnDuration);
-            _isJumping = false;
-            _jumpBufferTimer = 0f;
-            _backstepSparkleTimer = 0.05f;
-            _dodgeCheckTimer = 0f;
-            IsGrounded = false;
-            CheckSpatialDodgeReward();
-
-            if (_rb != null)
-            {
-                _rb.gravityScale = baseGravityScale * 0.72f;
-                _rb.linearVelocity = new Vector2(_backstepDir * backstepSpeedX, backstepHopVelocityY);
-            }
-
-            Vector3 pos = _col != null ? _col.bounds.center : transform.position;
-            if (Combat.Audio.SoundManager.Instance != null)
-            {
-                Combat.Audio.SoundManager.Instance.PlaySmoke(0.45f);
-            }
-            Magic.MagicFeedbackVfx.SpawnPulseRing(pos, new Color(0.7f, 0.9f, 1f, 0.75f), 0.25f, 1.5f, 0.2f, 120);
-            Magic.MagicFeedbackVfx.SpawnBurstParticles(pos, new Color(0.75f, 0.92f, 1f, 0.85f), 6, 1.2f, 3.6f, 0.26f, 0.11f, 121);
-
-            if (enableJuiceSquashStretch)
-            {
-                _targetScale = new Vector3(_baseScale.x * 1.22f, _baseScale.y * 0.82f, _baseScale.z);
-            }
-        }
-
-        private float _dodgeCheckTimer;
-
-        private void HandleBackstepMovement()
-        {
-            _backstepTimer -= Time.fixedDeltaTime;
-            _backstepSparkleTimer -= Time.fixedDeltaTime;
-            _dodgeCheckTimer -= Time.fixedDeltaTime;
-            if (_dodgeCheckTimer <= 0f)
-            {
-                _dodgeCheckTimer = 0.06f;
-                CheckSpatialDodgeReward();
-            }
-
-            if (_backstepSparkleTimer <= 0f)
-            {
-                _backstepSparkleTimer = 0.08f;
-                Vector3 pos = _col != null ? _col.bounds.center : transform.position;
-                Magic.MagicFeedbackVfx.SpawnBurstParticles(pos, new Color(0.70f, 0.88f, 1f, 0.75f), 2, 0.6f, 1.8f, 0.22f, 0.09f, 120);
-            }
-
-            if (_rb != null)
-            {
-                float targetVx = _backstepDir * backstepSpeedX * 0.92f;
-                _rb.linearVelocity = new Vector2(Mathf.Lerp(_rb.linearVelocity.x, targetVx, Time.fixedDeltaTime * 10f), _rb.linearVelocity.y);
-            }
-
-            if (_backstepTimer <= 0f)
-            {
-                _isBackstepping = false;
-                if (_rb != null) _rb.gravityScale = baseGravityScale;
-            }
-        }
-
         private void CheckSpatialDodgeReward(Vector3? referenceOrigin = null)
         {
             if (global::FocusManager.Instance == null || Magic.EtherealSpell.IsPlayerEthereal) return;
@@ -1192,50 +908,6 @@ namespace Combat.Player
                     global::FocusManager.Instance.NotifyDodge(transform.position);
                     return;
                 }
-            }
-        }
-
-        private void HandleAnchorRecallPhysics()
-        {
-            if (_rb == null) return;
-
-            _rb.gravityScale = 0f;
-            _rb.linearVelocity = _anchorRecallVelocity;
-            IsGrounded = false;
-
-            if (Mathf.Abs(_anchorRecallVelocity.x) > 0.05f)
-            {
-                SetFacing(_anchorRecallVelocity.x);
-            }
-        }
-
-        private void HandleKunaiRushPhysics()
-        {
-            if (_rb == null) return;
-
-            if (_kunaiRushZeroGravity)
-            {
-                _rb.gravityScale = 0f;
-                _rb.linearVelocity = _kunaiRushVelocity;
-                IsGrounded = false;
-            }
-            else
-            {
-                _rb.gravityScale = baseGravityScale;
-                float vy = _rb.linearVelocity.y;
-                if (_kunaiRushSetVerticalVelocity)
-                {
-                    vy = _kunaiRushPendingVy;
-                    _kunaiRushSetVerticalVelocity = false;
-                    IsGrounded = false;
-                    _timeSinceJump = 0f;
-                }
-                _rb.linearVelocity = new Vector2(_kunaiRushVelocity.x, vy);
-            }
-
-            if (Mathf.Abs(_kunaiRushVelocity.x) > 0.05f)
-            {
-                SetFacing(_kunaiRushVelocity.x);
             }
         }
 
@@ -1283,15 +955,6 @@ namespace Combat.Player
                 _dashCooldownTimer -= Time.deltaTime;
             }
 
-            if (_backstepCooldownTimer > 0f)
-            {
-                _backstepCooldownTimer -= Time.deltaTime;
-            }
-
-            if (_mobilityInvulnTimer > 0f)
-            {
-                _mobilityInvulnTimer -= Time.deltaTime;
-            }
         }
 
         private bool IsValidGroundHit(RaycastHit2D hit, Bounds bounds)
@@ -1307,15 +970,16 @@ namespace Combat.Player
                 return false;
 
             // Направление нормали и точка контакта под ногами (учитываем перевёрнутую гравитацию)
+            float contactMaxAboveBottom = hit.normal.y < 0.98f ? 0.22f : 0.08f;
             if (IsGravityInverted)
             {
                 if (hit.normal.y > -0.60f) return false;
-                if (hit.point.y < bounds.max.y - 0.08f) return false;
+                if (hit.point.y < bounds.max.y - contactMaxAboveBottom) return false;
             }
             else
             {
                 if (hit.normal.y < 0.60f) return false;
-                if (hit.point.y > bounds.min.y + 0.08f) return false;
+                if (hit.point.y > bounds.min.y + contactMaxAboveBottom) return false;
             }
 
             return true;
@@ -1337,6 +1001,8 @@ namespace Combat.Player
                 _isEdgeSlipping = false;
                 _edgeSlipDirection = 0f;
                 _currentSurfaceFriction = 1f;
+                _groundNormal = IsGravityInverted ? Vector2.down : Vector2.up;
+                _isOnSlope = false;
                 return;
             }
 
@@ -1375,6 +1041,8 @@ namespace Combat.Player
 
             _isEdgeSlipping = false;
             _edgeSlipDirection = 0f;
+            _groundNormal = IsGravityInverted ? Vector2.down : Vector2.up;
+            _isOnSlope = false;
             bool groundedNow = false;
 
             // Сценарий 1: Уверенная опора (центр тела на платформе либо обе стороны поддержаны)
@@ -1382,6 +1050,11 @@ namespace Combat.Player
             {
                 groundedNow = true;
                 RaycastHit2D mainHit = validCenter ? hitCenter : (validLeft ? hitLeft : hitRight);
+                if (!IsGravityInverted && castHitSurface && Mathf.Abs(bestCastHit.normal.x) > 0.05f &&
+                    (Mathf.Abs(mainHit.normal.x) <= 0.05f || _horizontalInput * bestCastHit.normal.x < 0f))
+                {
+                    mainHit = bestCastHit;
+                }
                 UpdateSurfaceFriction(mainHit);
             }
             // Сценарий 2: Опора через форму капсулы (стык между коллайдерами, где лучи попали в микро-шов)
@@ -1393,19 +1066,24 @@ namespace Combat.Player
             // Сценарий 3: Опасный край/угол платформы (центр висит в воздухе над обрывом, опора только на один край)
             else if (enableEdgeSlip && (validLeft ^ validRight))
             {
-                // Проверяем, есть ли земля чуть глубже под центром (стык или микро-ступенька)
-                RaycastHit2D deeperCheck = RaycastFootGround(centerOrigin, footCheckDist + 0.15f, bounds);
-                if (deeperCheck.collider == null)
+                RaycastHit2D singleHit = validLeft ? hitLeft : hitRight;
+                // Проверяем, есть ли земля чуть глубже под центром (лестница, наклон или микро-ступенька)
+                RaycastHit2D deeperCheck = RaycastFootGround(centerOrigin, footCheckDist + slopeDownSnapDistance, bounds);
+                if (deeperCheck.collider != null)
+                {
+                    groundedNow = true;
+                    UpdateSurfaceFriction(deeperCheck);
+                }
+                else if (Mathf.Abs(singleHit.normal.x) > 0.05f)
+                {
+                    groundedNow = true;
+                    UpdateSurfaceFriction(singleHit);
+                }
+                else
                 {
                     // Реальный обрыв: соскальзываем
                     _isEdgeSlipping = true;
                     _edgeSlipDirection = validLeft ? 1f : -1f;
-                }
-                else
-                {
-                    // Под центром есть продолжение пола (стык) -> надежная опора
-                    groundedNow = true;
-                    UpdateSurfaceFriction(deeperCheck);
                 }
             }
             else if (castHitSurface)
@@ -1469,6 +1147,9 @@ namespace Combat.Player
 
         private void UpdateSurfaceFriction(RaycastHit2D hit)
         {
+            _groundNormal = hit.normal.sqrMagnitude > 0.001f ? hit.normal.normalized : (IsGravityInverted ? Vector2.down : Vector2.up);
+            _isOnSlope = !IsGravityInverted && Mathf.Abs(_groundNormal.x) > 0.05f && _groundNormal.y >= 0.60f;
+
             float surfFriction = friction;
             if (hit.collider != null && hit.collider.sharedMaterial != null && hit.collider.sharedMaterial.friction > 0.001f)
             {
@@ -1548,11 +1229,6 @@ namespace Combat.Player
                 speedMult *= sprintMultiplier;
             }
 
-            // Замедление при истощении (Exhaustion debuff)
-            if (_stamina != null)
-            {
-                speedMult *= _stamina.ActionSpeedMultiplier;
-            }
 
             // Бонус к скорости и управляемости в пике прыжка (Apex bonus)
             if (enableApexHang && !_isDashing && Mathf.Abs(_rb.linearVelocity.y) < apexVelocityThreshold)
@@ -1560,7 +1236,7 @@ namespace Combat.Player
                 speedMult *= apexSpeedMultiplier;
             }
 
-            float targetVelocityX = _horizontalInput * moveSpeed * speedMult;
+            float targetVelocityX = _horizontalInput * MoveSpeed * speedMult;
             float currentVelocityX = _rb.linearVelocity.x;
 
             // Расчет сцепления с землей (Friction)
@@ -1621,7 +1297,27 @@ namespace Combat.Player
                 }
             }
 
-            _rb.linearVelocity = new Vector2(newVelocityX, _rb.linearVelocity.y);
+            if (_isOnSlope && IsGrounded && !_isJumping && !IsGravityInverted)
+            {
+                if (Mathf.Abs(newVelocityX) < 0.01f && Mathf.Abs(_horizontalInput) < 0.01f)
+                {
+                    _rb.linearVelocity = Vector2.zero;
+                }
+                else
+                {
+                    Vector2 tangent = new Vector2(_groundNormal.y, -_groundNormal.x);
+                    float slopeVelY = tangent.y * (newVelocityX / Mathf.Max(0.5f, tangent.x));
+                    _rb.linearVelocity = new Vector2(newVelocityX, slopeVelY);
+                }
+                _wasOnSlopeLastFrame = true;
+                return;
+            }
+
+            float velY = _wasOnSlopeLastFrame && !_isOnSlope && IsGrounded && !_isJumping && !IsGravityInverted && _rb.linearVelocity.y > 0f
+                ? 0f
+                : _rb.linearVelocity.y;
+            _rb.linearVelocity = new Vector2(newVelocityX, velY);
+            _wasOnSlopeLastFrame = _isOnSlope;
         }
 
         private void HandleJumpAndGravity()
@@ -1642,6 +1338,12 @@ namespace Combat.Player
             }
 
             // 2. Управление гравитацией (Apex Floatiness + Snappy Fall)
+            if (_isOnSlope && IsGrounded && !_isJumping && !IsGravityInverted)
+            {
+                _rb.gravityScale = 0f;
+                return;
+            }
+
             float gSign = IsGravityInverted ? -1f : 1f;
             float upVel = IsGravityInverted ? -_rb.linearVelocity.y : _rb.linearVelocity.y;
             bool isAtApex = enableApexHang && Mathf.Abs(_rb.linearVelocity.y) < apexVelocityThreshold && !_isDashing;
@@ -1689,7 +1391,7 @@ namespace Combat.Player
         private void ExecuteJump()
         {
             _wasSprintingWhenJumped = _isSprinting || (_sprintHeld && Mathf.Abs(_horizontalInput) > 0.05f);
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce * (IsGravityInverted ? -1f : 1f));
+            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, JumpForce * (IsGravityInverted ? -1f : 1f));
             _jumpBufferTimer = 0f;
             _coyoteTimer = 0f;
             _timeSinceJump = 0f;
@@ -1701,10 +1403,6 @@ namespace Combat.Player
                 Combat.Audio.SoundManager.Instance.PlayJump();
             }
 
-            if (_stamina != null)
-            {
-                _stamina.ConsumePercent(GetNormalizedJumpStamina(false));
-            }
 
             // Эффект stretch при прыжке
             if (enableJuiceSquashStretch)
@@ -1718,7 +1416,7 @@ namespace Combat.Player
             if (maxAirJumps <= 0 || _airJumpsLeft <= 0) return;
             _airJumpsLeft--;
             _wasSprintingWhenJumped = _wasSprintingWhenJumped || _sprintHeld;
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce * airJumpForceMultiplier * (IsGravityInverted ? -1f : 1f));
+            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, JumpForce * airJumpForceMultiplier * (IsGravityInverted ? -1f : 1f));
             _jumpBufferTimer = 0f;
             _coyoteTimer = 0f;
             _timeSinceJump = 0f;
@@ -1730,10 +1428,6 @@ namespace Combat.Player
                 Combat.Audio.SoundManager.Instance.PlayJump();
             }
 
-            if (_stamina != null)
-            {
-                _stamina.ConsumePercent(GetNormalizedJumpStamina(true));
-            }
 
             // Эффект stretch при двойном прыжке
             if (enableJuiceSquashStretch)
@@ -1744,16 +1438,23 @@ namespace Combat.Player
 
         private void UpdateVisuals()
         {
-            // 1. Поворот персонажа и лица: по курсору мыши (если включено) или по движению
-            bool canOrientToCursor = faceMouseCursor &&
-                                     !IsAttackLocked &&
-                                     !IsHitstunned &&
-                                     Time.timeScale > 0.001f &&
-                                     !Combat.UI.PauseMenuController.IsGamePaused &&
-                                     !Combat.UI.CombatSettingsUI.IsAnyOpen &&
-                                     (Combat.Dialogue.DialogueManager.Instance == null || !Combat.Dialogue.DialogueManager.Instance.IsDialogueActive);
-
-            if (canOrientToCursor && TryGetCursorWorldX(out float cursorWorldX))
+            // Ввод ходьбы задаёт направление взгляда. Без ввода можно смотреть на курсор.
+            if (HasMoveInput)
+            {
+                SetFacing(_horizontalInput);
+            }
+            else if (_isDashing)
+            {
+                SetFacing(_dashDirection);
+            }
+            else if (faceMouseCursor &&
+                     !IsAttackLocked &&
+                     !IsHitstunned &&
+                     Time.timeScale > 0.001f &&
+                     !Combat.UI.PauseMenuController.IsGamePaused &&
+                     !Combat.UI.CombatSettingsUI.IsAnyOpen &&
+                     (Combat.Dialogue.DialogueManager.Instance == null || !Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) &&
+                     TryGetCursorWorldX(out float cursorWorldX))
             {
                 float dx = cursorWorldX - transform.position.x;
                 if (Mathf.Abs(dx) > faceCursorDeadzone)
@@ -1761,15 +1462,6 @@ namespace Combat.Player
                     SetFacing(dx);
                 }
             }
-            else if (_isDashing)
-            {
-                SetFacing(_dashDirection);
-            }
-            else if (Mathf.Abs(_horizontalInput) > 0.05f)
-            {
-                SetFacing(_horizontalInput);
-            }
-
             // 2. Плавная интерполяция сжатия/растяжения (Squash & Stretch)
             if (enableJuiceSquashStretch)
             {

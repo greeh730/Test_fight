@@ -39,12 +39,6 @@ namespace Magic
         [Min(1f)]
         [SerializeField] private float focusDrainPerSecond = 18f;
 
-        [Tooltip("Разрешить досрочный выход из бесплотности нажатием ПКМ (при пустом буфере)")]
-        [SerializeField] private bool allowRmbEarlyExit = true;
-
-        [Tooltip("Защита от мгновенного выхода на том же клике ПКМ, которым заклинание было активировано")]
-        [SerializeField] private float earlyExitGracePeriod = 0.35f;
-
         [Tooltip("Проходить сквозь коллайдеры врагов и манекенов в бесплотности")]
         [SerializeField] private bool ignoreEnemyCollisions = true;
 
@@ -67,14 +61,13 @@ namespace Magic
 
         public EtherealSpell()
         {
-            cellCost = 2;
+            cellCost = 1;
         }
 
         private static Sprite _cachedEtherealIcon;
         private readonly List<IgnoredColliderPair> _ignoredPairs = new List<IgnoredColliderPair>();
         private PlayerHealth2D _playerHealth;
         private Rigidbody2D _rb;
-        private float _enteredUnscaledTime = -10f;
         private float _remainingEtherealTime;
         private float _collisionRefreshTimer;
         private float _lowFocusTickTimer;
@@ -92,7 +85,7 @@ namespace Magic
 
         private void Reset()
         {
-            cellCost = 2;
+            cellCost = 1;
             ApplyEtherealDefaults();
         }
 
@@ -137,7 +130,7 @@ namespace Magic
         {
             spellName = "Бесплотность";
             category = MagicCategory.Ethereal;
-            comboSequence = new MagicRuneKey[] { MagicRuneKey.Q, MagicRuneKey.E, MagicRuneKey.R, MagicRuneKey.Q };
+            comboSequence = Array.Empty<MagicRuneKey>();
             borderColor = MagicCategoryUtility.GetCardBorderColor(MagicCategory.Ethereal);
             arrowColor = MagicCategoryUtility.GetCardAccentColor(MagicCategory.Ethereal);
             fillColor = MagicCategoryUtility.GetCardFillColor(MagicCategory.Ethereal);
@@ -154,12 +147,15 @@ namespace Magic
             spellIcon = _cachedEtherealIcon;
         }
 
-        public override int GetEffectiveCellCost() => isEtherealActive ? 0 : Mathf.Max(0, cellCost);
+        private bool IsVisualTest => gameObject.scene.name == "VisualTestScene";
+
+        public override int GetEffectiveCellCost() => isEtherealActive ? 0 : 1;
 
         public override bool CanCastNow(out string failReason)
         {
-            failReason = null;
-            return true;
+            bool unlocked = IsVisualTest || Combat.Props.AstralUnlockPickup.IsUnlocked;
+            failReason = unlocked ? null : "Астрал ещё не открыт";
+            return unlocked;
         }
 
         protected override void OnCastSuccess()
@@ -180,15 +176,6 @@ namespace Magic
             CombatFloatingText.Spawn(pos, "Сбой бесплотности!", new Color(0.85f, 0.35f, 1f, 1f), 0.95f);
         }
 
-        public bool TryEarlyExitOnRMB()
-        {
-            if (!isEtherealActive || !allowRmbEarlyExit) return false;
-            if (Time.unscaledTime - _enteredUnscaledTime < earlyExitGracePeriod) return false;
-
-            ExitEthereal(immediate: false);
-            return true;
-        }
-
         [ContextMenu("Активировать Бесплотность (Enter Ethereal)")]
         public void EnterEthereal()
         {
@@ -197,7 +184,6 @@ namespace Magic
             isEtherealActive = true;
             IsPlayerEthereal = true;
             ActiveInstance = this;
-            _enteredUnscaledTime = Time.unscaledTime;
             _remainingEtherealTime = Mathf.Max(0.5f, etherealDuration);
             _collisionRefreshTimer = 0.25f;
             _lowFocusTickTimer = 0.25f;
@@ -283,9 +269,71 @@ namespace Magic
             OnEtherealStateChanged?.Invoke(false);
         }
 
+        internal static bool DirectKeyPressed()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            return keyboard != null && keyboard.qKey.wasPressedThisFrame &&
+                   !keyboard.leftShiftKey.isPressed && !keyboard.rightShiftKey.isPressed;
+        }
+
+        private bool showUnlockHint;
+        private GUIStyle unlockHintStyle;
+
+        public void ShowUnlockHint() => showUnlockHint = true;
+
+        private void OnGUI()
+        {
+            if (showUnlockHint) DrawAbilityKeyHint(this, "Q", ref unlockHintStyle);
+        }
+
+        internal static void DrawAbilityKeyHint(Component owner, string key, ref GUIStyle style)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var camera = Camera.main;
+            if (!camera) return;
+
+            var sprite = owner.GetComponent<SpriteRenderer>();
+            var head = sprite ? sprite.bounds.center + Vector3.up * sprite.bounds.extents.y : owner.transform.position;
+            Vector3 point = camera.WorldToScreenPoint(head + Vector3.up * 0.3f);
+            if (point.z <= 0f) return;
+
+            style ??= new GUIStyle(GUI.skin.box)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold
+            };
+            float size = Mathf.Clamp(Screen.height * 0.055f, 30f, 72f);
+            style.fontSize = Mathf.RoundToInt(size * 0.57f);
+            GUI.Box(new Rect(point.x - size * 0.5f, Screen.height - point.y - size, size, size), key, style);
+        }
+
+        private void HandleDirectKey()
+        {
+            if (!CanCastNow(out _) || !_playerHealth || _playerHealth.IsDead ||
+                Time.timeScale <= 0f || Combat.UI.PauseMenuController.IsGamePaused ||
+                Combat.Dialogue.DialogueManager.Instance?.IsDialogueActive == true ||
+                !TryGetComponent<PlayerController2D>(out var controller) || !controller.isActiveAndEnabled) return;
+
+            if (isEtherealActive)
+            {
+                ExitEthereal(immediate: false);
+                return;
+            }
+
+            var focus = FocusManager.Instance;
+            if (focus.TryConsumeCells(GetEffectiveCellCost())) EnterEthereal();
+            else focus.NotifyInsufficientCells(GetEffectiveCellCost());
+        }
+
         protected override void Update()
         {
             base.Update();
+
+            if (DirectKeyPressed())
+            {
+                showUnlockHint = false;
+                HandleDirectKey();
+            }
 
             if (!isEtherealActive) return;
 

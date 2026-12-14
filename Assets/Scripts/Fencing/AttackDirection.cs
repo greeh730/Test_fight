@@ -9,16 +9,14 @@ namespace Fencing
     /// </summary>
     public enum AttackDirection
     {
-        Left,
-        Center,
-        Right,
-        Up,
-        UpRight,
-        DownRight,
-        Down,
-        DownLeft,
-        UpLeft,
-        None
+        Left = 0,
+        Center = 1,
+        Right = 2,
+        UpRight = 4,
+        DownRight = 5,
+        DownLeft = 7,
+        UpLeft = 8,
+        None = 9
     }
 
     /// <summary>
@@ -33,11 +31,9 @@ namespace Fencing
         {
             switch (direction)
             {
-                case AttackDirection.Up:        return Vector2.up;
                 case AttackDirection.UpRight:   return new Vector2(0.766f, 0.643f).normalized;   // ~40°
                 case AttackDirection.Right:     return Vector2.right;                            // 0°
                 case AttackDirection.DownRight: return new Vector2(0.766f, -0.643f).normalized;  // -40°
-                case AttackDirection.Down:      return Vector2.down;
                 case AttackDirection.DownLeft:  return new Vector2(-0.766f, -0.643f).normalized; // -140°
                 case AttackDirection.Left:      return Vector2.left;                             // 180°
                 case AttackDirection.UpLeft:    return new Vector2(-0.766f, 0.643f).normalized;  // 140°
@@ -52,11 +48,9 @@ namespace Fencing
         {
             switch (direction)
             {
-                case AttackDirection.Up:        return 90f;
                 case AttackDirection.UpRight:   return 40f;
                 case AttackDirection.Right:     return 0f;
                 case AttackDirection.DownRight: return -40f;
-                case AttackDirection.Down:      return -90f;
                 case AttackDirection.DownLeft:  return -140f;
                 case AttackDirection.Left:      return 180f;
                 case AttackDirection.UpLeft:    return 140f;
@@ -73,7 +67,6 @@ namespace Fencing
             {
                 case AttackDirection.UpLeft:
                 case AttackDirection.UpRight:
-                case AttackDirection.Up:
                     return CombatLevel.High;
 
                 case AttackDirection.Left:
@@ -83,7 +76,6 @@ namespace Fencing
 
                 case AttackDirection.DownLeft:
                 case AttackDirection.DownRight:
-                case AttackDirection.Down:
                     return CombatLevel.Low;
 
                 default:

@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Combat.Player;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -107,9 +106,6 @@ namespace Combat.Cutscene
         private float _proneAngle;
 
         public void SetIncomingFallPose(SpriteRenderer pose) => _incomingFallPose = pose;
-        private bool _exitStarted;
-
-        [SerializeField] private string nextScene = "MockupLevelComparison";
 
         // --- WASD prompt ---
         private GameObject _promptRoot;
@@ -355,14 +351,6 @@ namespace Combat.Cutscene
             RestoreNormalState(forceMovementEnabled: true);
             IsRecoveryRunning = false;
             OnRecoveryComplete?.Invoke();
-            if (!HasReachedCorridor || _exitStarted || string.IsNullOrWhiteSpace(nextScene)) return;
-            if (!Application.CanStreamedLevelBeLoaded(nextScene))
-            {
-                Debug.LogError($"[IntroIvoRecovery2D] Scene '{nextScene}' is not enabled in the build.", this);
-                return;
-            }
-            _exitStarted = true;
-            StartCoroutine(LoadCorridorScene());
         }
 
         private void RestoreAbortedState()
@@ -511,28 +499,6 @@ namespace Combat.Cutscene
                 }
                 yield return null;
             }
-        }
-
-        private IEnumerator LoadCorridorScene()
-        {
-            var canvasObject = new GameObject("IntroCorridorFade", typeof(Canvas));
-            var canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = short.MaxValue;
-            var imageObject = new GameObject("Black", typeof(UnityEngine.UI.Image));
-            imageObject.transform.SetParent(canvasObject.transform, false);
-            var image = imageObject.GetComponent<UnityEngine.UI.Image>();
-            var rect = image.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            for (float t = 0f; t < 0.45f; t += Time.unscaledDeltaTime)
-            {
-                image.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, t / 0.45f));
-                yield return null;
-            }
-            image.color = Color.black;
-            SceneManager.LoadSceneAsync(nextScene);
         }
 
         private void RestoreVisualAfterProne()
@@ -1027,5 +993,47 @@ namespace Combat.Cutscene
                 _ownsPromptFont = false;
             }
         }
+
+#if UNITY_EDITOR
+        private void OnDrawGizmos()
+        {
+            float baseX = 0f;
+            float baseY = -49.1f;
+            if (TryGetComponent<IntroCutsceneSequencer>(out var seq))
+            {
+                seq.GetEditorFallPreview(out Vector3 anchorPos, out float groundY, out _);
+                baseX = anchorPos.x;
+                baseY = groundY;
+            }
+
+            float dir = Mathf.Abs(corridorDirection) < 0.001f ? 1f : Mathf.Sign(corridorDirection);
+            float lineX;
+            if (corridorTarget != null)
+            {
+                lineX = corridorTarget.position.x - dir * corridorReachOffset;
+            }
+            else
+            {
+                GameObject found = autoFindCorridor && !string.IsNullOrEmpty(corridorObjectName)
+                    ? GameObject.Find(corridorObjectName) ?? GameObject.Find("Corridor")
+                    : null;
+                lineX = found != null
+                    ? found.transform.position.x - dir * corridorReachOffset
+                    : baseX + dir * Mathf.Max(0.1f, fallbackCorridorDistance);
+            }
+
+            Vector3 bottom = new Vector3(lineX, baseY - 1.5f, 0f);
+            Vector3 top = new Vector3(lineX, baseY + 5f, 0f);
+
+            Gizmos.color = new Color(1f, 0.35f, 0.85f, 0.95f);
+            Gizmos.DrawLine(bottom, top);
+            Gizmos.DrawLine(new Vector3(baseX, baseY + 0.15f, 0f), new Vector3(lineX, baseY + 0.15f, 0f));
+
+            var labelStyle = new GUIStyle(UnityEditor.EditorStyles.boldLabel);
+            labelStyle.normal.textColor = new Color(1f, 0.5f, 0.9f, 1f);
+            UnityEditor.Handles.Label(top + Vector3.up * 0.25f,
+                $"Конец хромоты / переход (X = {lineX:F2})", labelStyle);
+        }
+#endif
     }
 }

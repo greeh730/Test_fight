@@ -385,9 +385,11 @@ namespace TestFight.Editor
             col.size = new Vector2(0.85f, 0.95f);
             col.offset = Vector2.zero;
 
-            // Rigidbody2D static чтобы бочка уверенно стояла на поверхности и блокировала проход
             var rb = root.AddComponent<Rigidbody2D>();
-            rb.bodyType = RigidbodyType2D.Static;
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
             var barrel = root.AddComponent<DestructibleBarrel>();
 

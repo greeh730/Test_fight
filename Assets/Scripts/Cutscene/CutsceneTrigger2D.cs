@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 using Combat.Cameras;
+using Combat.Characters;
 using Combat.Dialogue;
 using Combat.Player;
 using Fencing;
@@ -31,8 +32,16 @@ namespace Combat.Cutscene
         public bool playOnce = true;
         public bool playOnStart = false;
         public bool lockPlayerControl = true;
+        public bool teachFocusAfterDialogue;
+        public bool FocusHudUnlocked { get; private set; }
+        private GameObject _lessonCanvas;
+        private FocusManager _lessonFocus;
+        private float _lessonBalance;
+        private int _lessonOriginalCapacity;
         public bool showLetterboxBars = true;
         public bool allowSkipWithEscape = true;
+        public bool returnCameraAtEnd;
+        [Min(0f)] public float cameraReturnDuration = 0.65f;
 
         [Header("--- Шаги кат-сцены ---")]
         public List<CutsceneStep> steps = new List<CutsceneStep>();
@@ -42,9 +51,34 @@ namespace Combat.Cutscene
         public UnityEvent onCutsceneFinished = new UnityEvent();
 
         private bool _hasPlayed;
+        private static CutsceneTrigger2D _activeCutscene;
+        [SerializeField] private List<EnemyAIController2D> waitingEnemies = new();
+        private static readonly HashSet<CutsceneTrigger2D> _pendingEnemyCutscenes = new();
+        private bool _releasedWaitingEnemies;
+
+        internal static bool PausesEnemiesIn(UnityEngine.SceneManagement.Scene scene) =>
+            _activeCutscene && _activeCutscene.gameObject.scene == scene;
+
+        internal static bool IsEnemyWaiting(EnemyAIController2D enemy)
+        {
+            foreach (var cutscene in _pendingEnemyCutscenes)
+                if (cutscene && cutscene.waitingEnemies.Contains(enemy)) return true;
+            return false;
+        }
+
+        private void RefreshEnemyPause()
+        {
+            foreach (var enemy in EnemyAIController2D.ActiveEnemies)
+                if (enemy && enemy.gameObject.scene == gameObject.scene) enemy.RefreshAIPause();
+        }
+        private DialogueManager _activeDialogue;
+        private int _parallelSteps;
         private bool _isPlaying;
         private Coroutine _playRoutine;
         private readonly List<Coroutine> _activeSubRoutines = new List<Coroutine>();
+        private readonly Dictionary<Transform, System.Action> _movingActors = new Dictionary<Transform, System.Action>();
+        private readonly HashSet<GameObject> _revealedActors = new HashSet<GameObject>();
+        private readonly Dictionary<Transform, ActorDisappearance> _disappearingActors = new();
 
         // Сохранённое состояние игрока и камеры для гарантированного восстановления
         private PlayerController2D _playerController;
@@ -54,6 +88,7 @@ namespace Combat.Cutscene
         private Rigidbody2D _playerRb;
 
         private bool _savedPlayerCtrlEnabled;
+        private bool _savedGravityInverted;
         private bool _savedFencingEnabled;
         private bool _savedFocusEnabled;
         private bool _savedMagicEnabled;
@@ -65,6 +100,42 @@ namespace Combat.Cutscene
         private float _savedOrthoSize;
         private bool _cameraStateSaved;
         private bool _cameraTakenOver;
+        private Vector3 _cameraCenter;
+        private Vector2 _cutsceneCursorOffset;
+        private Vector2 _cutsceneCursorVelocity;
+        private float _minimumCameraWidth;
+
+        private Vector3 CameraCenter
+        {
+            get => _cameraTakenOver ? _cameraCenter : _mainCam.transform.position;
+            set
+            {
+                if (_cameraTakenOver) _cameraCenter = value;
+                else _mainCam.transform.position = value;
+            }
+        }
+
+        private void TakeOverCamera()
+        {
+            if (_cameraTakenOver) return;
+            _cameraCenter = _mainCam.transform.position;
+            _cutsceneCursorOffset = Vector2.zero;
+            _cutsceneCursorVelocity = Vector2.zero;
+            if (_camFollow) _camFollow.enabled = false;
+            _cameraTakenOver = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!_cameraTakenOver || !_mainCam) return;
+            if (_camFollow)
+                _cutsceneCursorOffset = _camFollow.SmoothCutsceneCursorOffset(_cutsceneCursorOffset, ref _cutsceneCursorVelocity);
+            Vector2 offset = _minimumCameraWidth > 0f
+                ? Vector2.ClampMagnitude(_cutsceneCursorOffset, 0.55f)
+                : _cutsceneCursorOffset;
+            _mainCam.transform.position = _cameraCenter + (Vector3)offset;
+        }
+        private bool _resumePreviewPhysics;
 
         // Fallback UI и letterbox
         private GameObject _runtimeOverlayGo;
@@ -84,6 +155,7 @@ namespace Combat.Cutscene
 
         private void Reset()
         {
+            returnCameraAtEnd = true;
             var col = GetComponent<BoxCollider2D>();
             if (col != null)
             {
@@ -100,22 +172,28 @@ namespace Combat.Cutscene
 
         private void Start()
         {
+            if (IsEditorPreview) return;
             if (playOnStart && (!_hasPlayed || !playOnce))
             {
                 PlayCutscene();
             }
         }
 
-        private void OnDestroy()
+        private void OnEnable()
         {
-            if (_isPlaying)
-            {
-                CleanupRuntimeState();
-            }
+            if (!_releasedWaitingEnemies && waitingEnemies.Count > 0)
+                _pendingEnemyCutscenes.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            _pendingEnemyCutscenes.Remove(this);
+            if (_isPlaying) StopCutscene();
         }
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            if (IsEditorPreview) return;
             if (_isPlaying) return;
             if (playOnce && _hasPlayed) return;
             if (!IsPlayerCollider(other)) return;
@@ -123,11 +201,23 @@ namespace Combat.Cutscene
             PlayCutscene();
         }
 
+        internal static bool IsEditorPreview
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return UnityEditor.SessionState.GetBool("CutscenePreview.Active", false);
+#else
+                return false;
+#endif
+            }
+        }
+
         private void Update()
         {
             if (!_isPlaying) return;
 
-            if (allowSkipWithEscape && WasEscapePressed())
+            if (allowSkipWithEscape && !teachFocusAfterDialogue && WasEscapePressed())
             {
                 StopCutscene();
                 return;
@@ -139,14 +229,26 @@ namespace Combat.Cutscene
             }
         }
 
+        private static int PreviewStepIndex
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (IsEditorPreview) return UnityEditor.SessionState.GetInt("CutscenePreview.Step", -1);
+#endif
+                return -1;
+            }
+        }
+
         [ContextMenu("Запустить кат-сцену")]
         public void PlayCutscene()
         {
-            if (_isPlaying) return;
-            if (!Application.isPlaying) return;
+            if (!Application.isPlaying || !isActiveAndEnabled || _activeCutscene != null) return;
 
             _hasPlayed = true;
             _isPlaying = true;
+            _activeCutscene = this;
+            RefreshEnemyPause();
             _playRoutine = StartCoroutine(RunCutsceneRoutine());
         }
 
@@ -166,16 +268,50 @@ namespace Combat.Cutscene
                 if (_activeSubRoutines[i] != null) StopCoroutine(_activeSubRoutines[i]);
             }
             _activeSubRoutines.Clear();
+            _parallelSteps = 0;
 
             CleanupRuntimeState();
             _abortedBySkip = false;
-            onCutsceneFinished?.Invoke();
+            if (PreviewStepIndex < 0) onCutsceneFinished?.Invoke();
         }
 
         private IEnumerator RunCutsceneRoutine()
         {
             CacheReferences();
             SaveAndLockState();
+
+            int previewStep = PreviewStepIndex;
+            if (previewStep >= 0 && previewStep < steps.Count && steps[previewStep] != null)
+            {
+                var step = steps[previewStep];
+                int cameraStep = steps.FindLastIndex(previewStep, previewStep + 1,
+                    candidate => candidate?.stepType == CutsceneStepType.CameraMove &&
+                                 !ReferenceEquals(candidate, step));
+                if (cameraStep >= 0) yield return ExecuteCameraMove(steps[cameraStep], instant: true);
+                if (step.stepType == CutsceneStepType.DramaturgLightning && step.lightningCaster)
+                {
+                    int move = steps.FindLastIndex(previewStep, previewStep + 1,
+                        candidate => candidate?.stepType == CutsceneStepType.MoveActor && candidate.actor == step.lightningCaster);
+                    if (move >= 0)
+                    {
+                        var placement = steps[move];
+                        step.lightningCaster.position = placement.moveTargetPoint ? placement.moveTargetPoint.position :
+                            new Vector3(placement.moveFallbackPos.x, placement.moveFallbackPos.y, step.lightningCaster.position.z);
+                    }
+                }
+                yield return ExecuteStepRoutine(step);
+                // Keep the result on screen for inspection until preview is stopped.
+                while (_isPlaying) yield return null;
+                yield break;
+            }
+
+            int initialCameraStep = -1;
+            if (IsEditorPreview && _mainCam != null)
+            {
+                initialCameraStep = steps.FindIndex(step => step?.stepType == CutsceneStepType.CameraMove);
+                if (initialCameraStep >= 0)
+                    yield return ExecuteCameraMove(steps[initialCameraStep], instant: true);
+            }
 
             if (showLetterboxBars)
             {
@@ -189,17 +325,25 @@ namespace Combat.Cutscene
             {
                 if (!_isPlaying) yield break;
                 CutsceneStep step = steps[i];
-                if (step == null) continue;
+                if (step == null || i == initialCameraStep) continue;
 
-                if (step.waitForCompletion)
+                if (step.waitForCompletion || step.stepType == CutsceneStepType.Dialogue)
                 {
                     yield return ExecuteStepRoutine(step);
                 }
                 else
                 {
-                    Coroutine sub = StartCoroutine(ExecuteStepRoutine(step));
+                    _parallelSteps++;
+                    Coroutine sub = StartCoroutine(ExecuteParallelStep(step));
                     _activeSubRoutines.Add(sub);
                 }
+            }
+
+            while (_parallelSteps > 0) yield return null;
+            _activeSubRoutines.Clear();
+            if (returnCameraAtEnd && _cameraTakenOver)
+            {
+                yield return ExecuteCameraReturn(new CutsceneStep { duration = cameraReturnDuration });
             }
 
             if (showLetterboxBars && _runtimeOverlayGo != null)
@@ -207,9 +351,80 @@ namespace Combat.Cutscene
                 yield return AnimateLetterbox(false, 0.25f);
             }
 
+            if (teachFocusAfterDialogue) yield return TeachFocus();
             CleanupRuntimeState();
             onCutsceneFinished?.Invoke();
             _playRoutine = null;
+        }
+
+        private IEnumerator TeachFocus()
+        {
+            var strike = steps.FindLast(s => s?.stepType == CutsceneStepType.DramaturgLightning);
+            if (strike == null || !strike.dramaturgLightningTarget || !strike.lightningCaster || !_playerController) yield break;
+            var target = strike.dramaturgLightningTarget;
+            var caster = strike.lightningCaster;
+            var focus = FocusManager.Instance;
+            if (!focus) yield break;
+            _lessonFocus = focus;
+            _lessonBalance = focus.focusPercent;
+            _lessonOriginalCapacity = focus.MaxCells;
+            focus.LessonTarget = target;
+            focus.SetMaxCells(1);
+            focus.RestoreFocusToFull();
+            _lessonCanvas = new GameObject("Обучение фокусу", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            _lessonCanvas.transform.SetParent(transform, false);
+            var canvas = _lessonCanvas.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+            var scaler = _lessonCanvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = 0.5f;
+            var icon = new GameObject("Жест фокуса", typeof(RectTransform), typeof(Combat.Tutorial.MouseGestureGraphic))
+                .GetComponent<Combat.Tutorial.MouseGestureGraphic>();
+            icon.transform.SetParent(_lessonCanvas.transform, false);
+            icon.focusLesson = true;
+            icon.raycastTarget = false;
+            FocusHudUnlocked = true;
+            var body = _playerController.GetComponent<Collider2D>();
+            float elapsed = 0;
+            while (target && !target.IsDead)
+            {
+                Vector3 head = body.bounds.center + Vector3.up * body.bounds.extents.y;
+                Vector3 screen = _mainCam.WorldToScreenPoint(head);
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(screen.x / Screen.width, screen.y / Screen.height);
+                icon.rectTransform.anchoredPosition = Vector2.up * 43f;
+                icon.facing = target.transform.position.x >= head.x ? 1 : -1;
+                elapsed += Time.unscaledDeltaTime;
+                icon.SetTime(elapsed);
+                yield return null;
+            }
+            EndFocusLesson(completed: true);
+            var line = new DialogueLine("Драматург", "Отлично. Видишь, с него выпали частицы Архе? Они нам понадобятся дальше.",
+                new Color32(171, 12, 241, 255)) { speakerActor = caster };
+            yield return ExecuteDialogue(new CutsceneStep { dialogueLines = new List<DialogueLine> { line } });
+            yield return HideActor(new CutsceneStep { actor = caster });
+        }
+
+        private void EndFocusLesson(bool completed = false)
+        {
+            if (_lessonCanvas) Destroy(_lessonCanvas);
+            if (!_lessonFocus) return;
+            _lessonFocus.ExitFocus();
+            _lessonFocus.LessonTarget = null;
+            if (completed) _lessonFocus.CompleteFocusLesson();
+            else
+            {
+                _lessonFocus.SetMaxCells(_lessonOriginalCapacity);
+                _lessonFocus.SetFocus(_lessonBalance, instantVisual: true);
+            }
+            _lessonFocus = null;
+        }
+
+        private IEnumerator ExecuteParallelStep(CutsceneStep step)
+        {
+            yield return ExecuteStepRoutine(step);
+            _parallelSteps--;
         }
 
         private IEnumerator ExecuteStepRoutine(CutsceneStep step)
@@ -252,8 +467,40 @@ namespace Combat.Cutscene
                     if (step.targetObject != null) step.targetObject.SetActive(step.setActive);
                     break;
 
+                case CutsceneStepType.ShowActor:
+                    ShowActor(step);
+                    break;
+
+                case CutsceneStepType.HideActor:
+                    yield return HideActor(step);
+                    break;
+
+                case CutsceneStepType.KillActor:
+                    yield return ExecuteActorDeath(step);
+                    break;
+
+                case CutsceneStepType.RobertLightning:
+                    yield return ExecuteRobertLightning(step);
+                    break;
+
+                case CutsceneStepType.DramaturgLightning:
+                    yield return ExecuteDramaturgLightning(step);
+                    break;
+
                 case CutsceneStepType.UnityEventAction:
                     step.onExecute?.Invoke();
+                    break;
+
+                case CutsceneStepType.BarrelDrop:
+                    yield return ExecuteBarrelDrop(step);
+                    break;
+
+                case CutsceneStepType.SoulLink:
+                    Magic.SoulLinkTether.Create(step.linkedEnemy, step.secondLinkedEnemy, Mathf.Max(0.1f, step.duration), maxActiveLinks: 0);
+                    break;
+
+                case CutsceneStepType.LevitateBarrelAttack:
+                    yield return ExecuteLevitateBarrelAttack(step);
                     break;
 
                 case CutsceneStepType.CameraRotate:
@@ -261,7 +508,7 @@ namespace Combat.Cutscene
                     break;
 
                 case CutsceneStepType.SpawnPrefab:
-                    ExecuteSpawnPrefab(step);
+                    yield return ExecuteSpawnPrefab(step);
                     break;
 
                 case CutsceneStepType.JoJoOverlay:
@@ -270,17 +517,221 @@ namespace Combat.Cutscene
             }
         }
 
-        private IEnumerator ExecuteCameraMove(CutsceneStep step)
+        private void ShowActor(CutsceneStep step)
+        {
+            Transform actor = step.actor;
+            if (!actor || actor.GetComponentInParent<PlayerController2D>()) return;
+
+            if (_disappearingActors.Remove(actor, out var disappearance)) disappearance.Cancel();
+            if (step.placeActorOnShow && step.appearancePoint)
+                actor.position = step.appearancePoint.position;
+            if (!actor.gameObject.activeSelf) _revealedActors.Add(actor.gameObject);
+            actor.gameObject.SetActive(true);
+        }
+
+        private IEnumerator HideActor(CutsceneStep step)
+        {
+            Transform actor = step.actor;
+            if (!ActorDisappearance.TryGetAccent(actor, out Color accent) || _disappearingActors.ContainsKey(actor))
+                yield break;
+
+            if (PreviewStepIndex >= 0 && !actor.gameObject.activeSelf)
+            {
+                int previousShow = steps.FindLastIndex(PreviewStepIndex, PreviewStepIndex + 1,
+                    candidate => candidate?.stepType == CutsceneStepType.ShowActor && candidate.actor == actor);
+                if (previousShow >= 0) ShowActor(steps[previousShow]);
+                else
+                {
+                    _revealedActors.Add(actor.gameObject);
+                    actor.gameObject.SetActive(true);
+                }
+            }
+
+            if (!actor.gameObject.activeInHierarchy) yield break;
+            var disappearance = new ActorDisappearance(actor, accent);
+            _disappearingActors.Add(actor, disappearance);
+            yield return disappearance.Play();
+            if (_disappearingActors.TryGetValue(actor, out var current) && current == disappearance)
+                _disappearingActors.Remove(actor);
+        }
+
+        private static Material lightningMaterial;
+
+        private IEnumerator ExecuteRobertLightning(CutsceneStep step)
+        {
+            Transform caster = step.lightningCaster;
+            if (!caster || !caster.gameObject.activeInHierarchy || step.lightningTargets == null) yield break;
+            var sprite = caster.GetComponentInChildren<SpriteRenderer>();
+            Vector3 origin = sprite ? sprite.bounds.center : caster.position;
+            Color accent = DialogueUI.RobertAccent;
+            for (int i = steps.IndexOf(step) - 1; i >= 0; i--)
+            {
+                var previous = steps[i];
+                if (previous?.stepType != CutsceneStepType.Dialogue || previous.dialogueLines == null) continue;
+                var line = previous.dialogueLines.FindLast(l => l != null && l.speakerActor == caster);
+                if (line == null) continue;
+                if (line.speakerColor.a > 0.01f) accent = line.speakerColor;
+                break;
+            }
+
+            bool struck = false;
+            foreach (var enemy in step.lightningTargets)
+            {
+                if (!enemy || enemy.IsDead || !enemy.gameObject.activeInHierarchy) continue;
+                var hitbox = enemy.GetComponent<Collider2D>();
+                Vector3 impact = hitbox && hitbox.enabled ? hitbox.bounds.center : enemy.transform.position;
+                DrawLightningBolt(origin, impact, accent, "Молния Роберта");
+                enemy.DieFromRobertLightning();
+                struck = true;
+            }
+            if (struck) yield return new WaitForSeconds(0.18f);
+        }
+
+        private IEnumerator ExecuteDramaturgLightning(CutsceneStep step)
+        {
+            var caster = step.lightningCaster;
+            var enemy = step.dramaturgLightningTarget;
+            if (!caster || !caster.gameObject.activeInHierarchy ||
+                !caster.TryGetComponent<DramaturgEntityVisual>(out var visual) ||
+                !enemy || enemy.IsDead || !enemy.gameObject.activeInHierarchy) yield break;
+
+            visual.PlayLightningCast();
+            yield return new WaitForSeconds(0.16f);
+            if (!visual || !visual.isActiveAndEnabled || !enemy || enemy.IsDead || !enemy.gameObject.activeInHierarchy) yield break;
+
+            var hitbox = enemy.GetComponent<Collider2D>();
+            Vector3 impact = hitbox && hitbox.enabled ? hitbox.bounds.center : enemy.transform.position;
+            var accent = new Color(0.78f, 0.32f, 1f);
+            DrawLightningBolt(caster.position, impact, accent, "Молния Драматурга");
+            DrawLightningBolt(caster.position, impact, Color.Lerp(accent, Color.white, 0.65f), "Вспышка Архе", 0.45f);
+            Combat.Common.CombatHitSparks.SpawnWhiteSparks(impact, (impact - caster.position).normalized, 14);
+            enemy.ApplyCutsceneLightningStun();
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        private static void DrawLightningBolt(Vector3 origin, Vector3 impact, Color accent, string effectName, float width = 1f)
+        {
+            var bolt = new GameObject(effectName);
+            Destroy(bolt, 0.18f);
+            var line = bolt.AddComponent<LineRenderer>();
+            if (!lightningMaterial) lightningMaterial = new Material(Shader.Find("Sprites/Default"));
+            line.sharedMaterial = lightningMaterial;
+            line.sortingOrder = 200;
+            line.startColor = line.endColor = accent;
+            line.startWidth = 0.075f * width;
+            line.endWidth = 0.025f * width;
+            Vector3 delta = impact - origin;
+            Vector3 normal = new Vector3(-delta.y, delta.x, 0f).normalized;
+            int segments = Mathf.Clamp(Mathf.CeilToInt(delta.magnitude * 4f), 4, 40);
+            line.positionCount = segments + 1;
+            for (int i = 0; i <= segments; i++)
+            {
+                float jitter = i == 0 || i == segments ? 0f : Random.Range(-0.13f, 0.13f);
+                line.SetPosition(i, Vector3.Lerp(origin, impact, (float)i / segments) + normal * jitter);
+            }
+        }
+
+        private IEnumerator ExecuteActorDeath(CutsceneStep step)
+        {
+            Transform actor = step.actor;
+            if (!actor || !actor.gameObject.activeInHierarchy || actor.GetComponentInParent<PlayerController2D>()) yield break;
+
+            if (actor.TryGetComponent(out EnemyAIController2D enemy) &&
+                (enemy.isActiveAndEnabled || waitingEnemies.Contains(enemy)))
+            {
+                enemy.Die(Vector2.zero);
+                yield break;
+            }
+
+            if (!string.IsNullOrEmpty(step.animatorStateName) || !string.IsNullOrEmpty(step.animatorTrigger))
+            {
+                ExecutePlayAnimation(step);
+                yield return new WaitForSeconds(Mathf.Max(0f, step.duration));
+            }
+            if (actor != null) actor.gameObject.SetActive(false);
+        }
+
+        private IEnumerator ExecuteLevitateBarrelAttack(CutsceneStep step)
+        {
+            var body = step.fallingBarrel;
+            var target = step.linkedEnemy;
+            if (!body || !target || target.IsDead || !body.TryGetComponent<Combat.Props.DestructibleBarrel>(out var barrel))
+                yield break;
+
+            var actor = body.transform;
+            Vector3 start = actor.position;
+            bool simulated = body.simulated;
+            _movingActors.Add(actor, () =>
+            {
+                if (!body) return;
+                body.position = actor.position;
+                body.simulated = simulated;
+                body.linearVelocity = Vector2.zero;
+            });
+            body.simulated = false;
+            var lifted = start + Vector3.up * 2.45f;
+            var impact = target.transform.position;
+            float liftTime = 0.8f;
+            for (float elapsed = 0f; elapsed < liftTime && body; elapsed += Time.deltaTime)
+            {
+                actor.position = Vector3.Lerp(start, lifted, Mathf.SmoothStep(0f, 1f, elapsed / liftTime));
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.15f);
+            for (float elapsed = 0f; elapsed < 0.34f && body; elapsed += Time.deltaTime)
+            {
+                actor.position = Vector3.Lerp(lifted, impact, Mathf.SmoothStep(0f, 1f, elapsed / 0.34f));
+                yield return null;
+            }
+            if (!_movingActors.Remove(actor, out var restore)) yield break;
+            if (body) actor.position = impact;
+            restore();
+            if (!barrel || !target || target.IsDead) yield break;
+
+            Vector2 direction = ((Vector2)(impact - lifted)).normalized;
+            barrel.BreakBarrel(direction);
+            target.Stun(step.duration);
+            yield return new WaitForSeconds(0.35f);
+        }
+
+        private IEnumerator ExecuteBarrelDrop(CutsceneStep step)
+        {
+            var barrel = step.fallingBarrel;
+            var floor = step.breakableFloor;
+            var cells = step.breakableFloorCells;
+            if (!barrel || !floor || cells == null || cells.Length == 0 ||
+                !barrel.TryGetComponent<Collider2D>(out var barrelCollider)) yield break;
+
+            var target = floor.GetCellCenterWorld(cells[cells.Length / 2]);
+            float direction = Mathf.Sign(target.x - barrel.position.x);
+            barrel.linearVelocity = new Vector2(direction * step.barrelPushSpeed, barrel.linearVelocity.y);
+            float floorTop = target.y + Mathf.Abs(floor.cellSize.y * floor.transform.lossyScale.y) * 0.5f;
+            float edgeA = floor.GetCellCenterWorld(cells[0]).x;
+            float edgeB = floor.GetCellCenterWorld(cells[cells.Length - 1]).x;
+            float halfCell = Mathf.Abs(floor.cellSize.x * floor.transform.lossyScale.x) * 0.5f;
+
+            for (float elapsed = 0f; elapsed < 4f && barrelCollider; elapsed += Time.deltaTime)
+            {
+                var bounds = barrelCollider.bounds;
+                if (bounds.min.y <= floorTop + 0.1f &&
+                    bounds.max.x >= Mathf.Min(edgeA, edgeB) - halfCell &&
+                    bounds.min.x <= Mathf.Max(edgeA, edgeB) + halfCell)
+                {
+                    foreach (var cell in cells) Combat.Props.BreakableTerrainTile.BreakCell(floor, cell);
+                    yield return new WaitForSeconds(0.5f);
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+
+        private IEnumerator ExecuteCameraMove(CutsceneStep step, bool instant = false)
         {
             if (_mainCam == null) yield break;
 
-            if (_camFollow != null && _camFollow.enabled)
-            {
-                _camFollow.enabled = false;
-            }
-            _cameraTakenOver = true;
+            TakeOverCamera();
 
-            Vector3 startPos = _mainCam.transform.position;
+            Vector3 startPos = CameraCenter;
             Vector2 target2D = step.cameraTargetPoint != null
                 ? (Vector2)step.cameraTargetPoint.position
                 : step.cameraFallbackPos;
@@ -288,11 +739,13 @@ namespace Combat.Cutscene
 
             float startOrtho = _mainCam.orthographicSize;
             float endOrtho = step.changeOrthoSize ? Mathf.Max(1f, step.targetOrthoSize) : startOrtho;
-            float dur = Mathf.Max(0f, step.duration);
+            _minimumCameraWidth = step.minimumCameraWidth;
+            endOrtho = Mathf.Max(endOrtho, _minimumCameraWidth / (2f * _mainCam.aspect));
+            float dur = instant ? 0f : Mathf.Max(0f, step.duration);
 
             if (dur <= 0.001f)
             {
-                _mainCam.transform.position = endPos;
+                CameraCenter = endPos;
                 _mainCam.orthographicSize = endOrtho;
                 yield break;
             }
@@ -302,21 +755,23 @@ namespace Combat.Cutscene
             {
                 t += Time.deltaTime;
                 float u = Mathf.Clamp01(t / dur);
-                float eased = step.easeCurve != null ? step.easeCurve.Evaluate(u) : Mathf.SmoothStep(0f, 1f, u);
-                _mainCam.transform.position = Vector3.LerpUnclamped(startPos, endPos, eased);
+                float eased = step.easeCurve != null && step.easeCurve.length > 0
+                    ? step.easeCurve.Evaluate(u) : Mathf.SmoothStep(0f, 1f, u);
+                CameraCenter = Vector3.LerpUnclamped(startPos, endPos, eased);
                 _mainCam.orthographicSize = Mathf.LerpUnclamped(startOrtho, endOrtho, eased);
                 yield return null;
             }
 
-            _mainCam.transform.position = endPos;
+            CameraCenter = endPos;
             _mainCam.orthographicSize = endOrtho;
         }
 
         private IEnumerator ExecuteCameraReturn(CutsceneStep step)
         {
             if (_mainCam == null) yield break;
+            _minimumCameraWidth = 0f;
 
-            Vector3 startPos = _mainCam.transform.position;
+            Vector3 startPos = CameraCenter;
             Vector3 targetXY = _playerController != null ? _playerController.transform.position : startPos;
             if (_camFollow != null && _camFollow.Target != null)
             {
@@ -335,20 +790,22 @@ namespace Combat.Cutscene
                 {
                     t += Time.deltaTime;
                     float u = Mathf.Clamp01(t / dur);
-                    float eased = step.easeCurve != null ? step.easeCurve.Evaluate(u) : Mathf.SmoothStep(0f, 1f, u);
-                    _mainCam.transform.position = Vector3.LerpUnclamped(startPos, endPos, eased);
+                    float eased = step.easeCurve != null && step.easeCurve.length > 0
+                        ? step.easeCurve.Evaluate(u) : Mathf.SmoothStep(0f, 1f, u);
+                    CameraCenter = Vector3.LerpUnclamped(startPos, endPos, eased);
                     _mainCam.orthographicSize = Mathf.LerpUnclamped(startOrtho, endOrtho, eased);
                     yield return null;
                 }
             }
 
-            _mainCam.transform.position = endPos;
+            CameraCenter = endPos;
             _mainCam.orthographicSize = endOrtho;
 
             if (_camFollow != null && _cameraStateSaved)
             {
                 _camFollow.enabled = _savedCamFollowEnabled;
             }
+            _mainCam.transform.position = endPos + (Vector3)_cutsceneCursorOffset;
             _cameraTakenOver = false;
         }
 
@@ -356,31 +813,34 @@ namespace Combat.Cutscene
         {
             if (_mainCam == null) yield break;
 
-            Vector3 origin = _mainCam.transform.position;
+            Vector3 origin = CameraCenter;
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
                 float fade = 1f - Mathf.Clamp01(elapsed / duration);
                 Vector2 offset = Random.insideUnitCircle * (intensity * fade);
-                _mainCam.transform.position = new Vector3(origin.x + offset.x, origin.y + offset.y, origin.z);
+                CameraCenter = new Vector3(origin.x + offset.x, origin.y + offset.y, origin.z);
                 yield return null;
             }
-            _mainCam.transform.position = origin;
+            CameraCenter = origin;
         }
 
         private IEnumerator ExecuteDialogue(CutsceneStep step)
         {
             if (step.dialogueLines == null || step.dialogueLines.Count == 0) yield break;
 
-            if (DialogueManager.Instance != null)
+            var dialogue = DialogueManager.EnsureExists();
+            if (dialogue != null)
             {
                 bool finished = false;
-                DialogueManager.Instance.PlaySequence(step.dialogueLines, () => finished = true);
-                while (!finished && _isPlaying)
+                _activeDialogue = dialogue;
+                dialogue.PlaySequence(step.dialogueLines, () => finished = true);
+                while (!finished && _isPlaying && dialogue != null && dialogue.IsDialogueActive)
                 {
                     yield return null;
                 }
+                _activeDialogue = null;
                 yield break;
             }
 
@@ -398,6 +858,7 @@ namespace Combat.Cutscene
                 _fallbackSpeakerText.text = string.IsNullOrEmpty(line.speakerName) ? "..." : line.speakerName;
                 _fallbackSpeakerText.color = line.speakerColor;
                 _fallbackBodyText.text = line.text;
+                _fallbackBodyText.color = line.textColor.a > 0f ? line.textColor : Color.white;
 
                 _fallbackAdvancePressed = false;
                 _fallbackWaitingInput = true;
@@ -423,7 +884,7 @@ namespace Combat.Cutscene
         private IEnumerator ExecuteMoveActor(CutsceneStep step)
         {
             Transform actorT = ResolveActorTransform(step.usePlayerAsActor, step.actor);
-            if (actorT == null) yield break;
+            if (actorT == null || !actorT.gameObject.activeInHierarchy || _movingActors.ContainsKey(actorT)) yield break;
 
             Vector3 targetWorld = step.moveTargetPoint != null
                 ? step.moveTargetPoint.position
@@ -441,22 +902,48 @@ namespace Combat.Cutscene
             if (hasMoveParam) SetAnimatorMove(anim, step.animatorMoveParam, step.animatorMoveValue);
 
             var rb = actorT.GetComponent<Rigidbody2D>();
+            // In preview the player arrives without the gameplay lead-in. Nearby AI can
+            // already be standing in the path, so let the authored move drive the body.
+            bool previewPlayer = IsEditorPreview && rb && _playerController && actorT == _playerController.transform;
+            bool wasSimulated = rb && rb.simulated;
+            if (previewPlayer)
+            {
+                _resumePreviewPhysics |= wasSimulated;
+                rb.simulated = false;
+            }
+            var enemy = actorT.GetComponent<EnemyAIController2D>();
+            bool scriptedEnemy = enemy && (enemy.IsAIStopped || (enemy.isActiveAndEnabled && enemy.RefreshAIPause()));
+            bool hadEnemyAI = enemy != null && enemy.enabled && !scriptedEnemy;
+            if (hadEnemyAI) enemy.enabled = false;
             var navAgent = actorT.GetComponent<UnityEngine.AI.NavMeshAgent>();
-            bool hadNavAgent = navAgent != null && navAgent.enabled;
+            bool hadNavAgent = navAgent != null && navAgent.enabled && !scriptedEnemy;
             if (hadNavAgent) navAgent.enabled = false;
+            _movingActors.Add(actorT, () =>
+            {
+                if (previewPlayer && rb)
+                {
+                    rb.position = actorT.position;
+
+                }
+                if (hadNavAgent && navAgent != null) navAgent.enabled = true;
+                if (hadEnemyAI && enemy != null) enemy.enabled = true;
+                if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic)
+                    rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                if (hasMoveParam && anim != null) SetAnimatorMove(anim, step.animatorMoveParam, 0f);
+            });
 
             float initialDist = Vector2.Distance(actorT.position, targetWorld);
             float maxDuration = Mathf.Max(2.5f, (initialDist / speed) + 2.5f);
             float elapsed = 0f;
 
-            while (_isPlaying && elapsed < maxDuration)
+            while (_isPlaying && actorT != null && actorT.gameObject.activeInHierarchy && elapsed < maxDuration)
             {
                 elapsed += Time.deltaTime;
                 Vector3 pos = actorT.position;
                 float dx = targetWorld.x - pos.x;
                 float dy = targetWorld.y - pos.y;
 
-                if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic && Mathf.Abs(dy) < 2.2f)
+                if (!previewPlayer && !scriptedEnemy && rb != null && rb.bodyType == RigidbodyType2D.Dynamic && Mathf.Abs(dy) < 2.2f)
                 {
                     // При шаге по земле двигаем только по X, сохраняя гравитацию и не вдавливая в пол
                     if (Mathf.Abs(dx) <= 0.14f) break;
@@ -466,20 +953,19 @@ namespace Combat.Cutscene
                 else
                 {
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (dist <= 0.08f) break;
+                    if (dist <= 0.08f)
+                    {
+                        if (previewPlayer) actorT.position = new Vector3(targetWorld.x, targetWorld.y, pos.z);
+                        break;
+                    }
                     Vector3 next = Vector3.MoveTowards(pos, new Vector3(targetWorld.x, targetWorld.y, pos.z), speed * Time.deltaTime);
                     actorT.position = next;
+                    if (scriptedEnemy && rb) rb.position = next;
                 }
                 yield return null;
             }
 
-            if (hadNavAgent && navAgent != null) navAgent.enabled = true;
-
-            if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic)
-            {
-                rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
-            }
-            if (hasMoveParam) SetAnimatorMove(anim, step.animatorMoveParam, 0f);
+            if (_movingActors.Remove(actorT, out var restoreActor)) restoreActor();
         }
 
         private void ExecuteFaceDirection(CutsceneStep step)
@@ -499,15 +985,11 @@ namespace Combat.Cutscene
         {
             if (_mainCam == null) yield break;
 
-            if (_camFollow != null && _camFollow.enabled)
-            {
-                _camFollow.enabled = false;
-            }
-            _cameraTakenOver = true;
+            TakeOverCamera();
 
             float startZ = _mainCam.transform.eulerAngles.z;
             float endZ = step.targetRotationZ;
-            Vector3 originPos = _mainCam.transform.position;
+            Vector3 originPos = CameraCenter;
             float baseOrtho = _mainCam.orthographicSize;
             float dur = Mathf.Max(0.1f, step.duration);
 
@@ -549,7 +1031,7 @@ namespace Combat.Cutscene
                 {
                     float rumble = Mathf.Sin(u * Mathf.PI) * step.shakeIntensity;
                     Vector2 off = Random.insideUnitCircle * rumble;
-                    _mainCam.transform.position = new Vector3(originPos.x + off.x, originPos.y + off.y, originPos.z);
+                    CameraCenter = new Vector3(originPos.x + off.x, originPos.y + off.y, originPos.z);
                 }
 
                 if (Mathf.Abs(step.zoomPulseAmount) > 0.001f)
@@ -565,13 +1047,13 @@ namespace Combat.Cutscene
             {
                 _playerController.SetGravityInverted(targetInverted);
             }
-            _mainCam.transform.position = originPos;
+            CameraCenter = originPos;
             _mainCam.orthographicSize = baseOrtho;
         }
 
-        private void ExecuteSpawnPrefab(CutsceneStep step)
+        private IEnumerator ExecuteSpawnPrefab(CutsceneStep step)
         {
-            if (step.prefabToSpawn == null) return;
+            if (step.prefabToSpawn == null) yield break;
             Vector3 pos = step.spawnPoint != null
                 ? step.spawnPoint.position
                 : new Vector3(step.spawnFallbackPos.x, step.spawnFallbackPos.y, 0f);
@@ -580,6 +1062,17 @@ namespace Combat.Cutscene
             {
                 Destroy(spawned, step.spawnDestroyAfter);
             }
+            if (!spawned || !spawned.activeSelf || step.spawnFlightDuration <= 0f) yield break;
+
+            Vector3 landing = pos + (Vector3)step.spawnFlightOffset;
+            for (float elapsed = 0f; elapsed < step.spawnFlightDuration && spawned && spawned.activeSelf; elapsed += Time.deltaTime)
+            {
+                float progress = elapsed / step.spawnFlightDuration;
+                spawned.transform.position = Vector3.Lerp(pos, landing, progress) +
+                    Vector3.up * (4f * progress * (1f - progress) * step.spawnFlightArcHeight);
+                yield return null;
+            }
+            if (spawned && spawned.activeSelf) spawned.transform.position = landing;
         }
 
         private void ExecuteJoJoOverlay(CutsceneStep step)
@@ -749,6 +1242,7 @@ namespace Combat.Cutscene
             if (lockPlayerControl && _playerController != null && !_playerStateSaved)
             {
                 _savedPlayerCtrlEnabled = _playerController.enabled;
+                _savedGravityInverted = _playerController.IsGravityInverted;
                 _savedFencingEnabled = _fencingPlayer != null && _fencingPlayer.enabled;
                 _savedFocusEnabled = _focusController != null && _focusController.enabled;
                 _savedMagicEnabled = _magicManager != null && _magicManager.enabled;
@@ -768,7 +1262,39 @@ namespace Combat.Cutscene
 
         private void CleanupRuntimeState()
         {
+            EndFocusLesson();
             _isPlaying = false;
+            if (_activeCutscene == this) _activeCutscene = null;
+            foreach (var disappearance in _disappearingActors.Values) disappearance.Cancel();
+            _disappearingActors.Clear();
+            foreach (var restoreActor in _movingActors.Values) restoreActor();
+            _movingActors.Clear();
+            if (PreviewStepIndex < 0)
+            {
+                _releasedWaitingEnemies = true;
+                _pendingEnemyCutscenes.Remove(this);
+                foreach (var enemy in waitingEnemies)
+                {
+                    if (!enemy || enemy.IsDead) continue;
+                    enemy.KeepStanding = false;
+                    enemy.enabled = true;
+                }
+            }
+            RefreshEnemyPause();
+            if (_resumePreviewPhysics && _playerRb) _playerRb.simulated = true;
+            _resumePreviewPhysics = false;
+            if (_abortedBySkip)
+            {
+                foreach (var actor in _revealedActors)
+                    if (actor != null) actor.SetActive(false);
+            }
+            _revealedActors.Clear();
+            if (_activeDialogue != null)
+            {
+                var dialogue = _activeDialogue;
+                _activeDialogue = null;
+                dialogue.CloseDialogue();
+            }
             _fallbackWaitingInput = false;
 
             if (_cameraTakenOver && _mainCam != null && _cameraStateSaved)
@@ -785,12 +1311,13 @@ namespace Combat.Cutscene
             }
             _cameraTakenOver = false;
             _cameraStateSaved = false;
+            _minimumCameraWidth = 0f;
 
             if (_playerStateSaved)
             {
                 if (_abortedBySkip && _playerController != null)
                 {
-                    _playerController.SetGravityInverted(false);
+                    _playerController.SetGravityInverted(_savedGravityInverted);
                 }
                 if (_playerController != null) _playerController.enabled = _savedPlayerCtrlEnabled;
                 if (_fencingPlayer != null) _fencingPlayer.enabled = _savedFencingEnabled;
@@ -977,12 +1504,7 @@ namespace Combat.Cutscene
                     Vector3 camPos = s.cameraTargetPoint != null
                         ? s.cameraTargetPoint.position
                         : new Vector3(s.cameraFallbackPos.x, s.cameraFallbackPos.y, 0f);
-                    float ortho = s.changeOrthoSize ? Mathf.Max(1f, s.targetOrthoSize) : 5.5f;
-                    float h = ortho * 2f;
-                    float w = h * (16f / 9f);
-
                     Gizmos.color = new Color(1f, 0.78f, 0.2f, 0.9f);
-                    Gizmos.DrawWireCube(camPos, new Vector3(w, h, 0.1f));
                     Gizmos.DrawSphere(camPos, 0.22f);
                 }
                 else if (s.stepType == CutsceneStepType.MoveActor)
@@ -1003,3 +1525,4 @@ namespace Combat.Cutscene
         }
     }
 }
+

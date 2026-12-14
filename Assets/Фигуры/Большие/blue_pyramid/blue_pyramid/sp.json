@@ -1,0 +1,939 @@
+{
+  "frames": {
+    "sp_d00_f0001.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 1,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0001.png",
+      "normalFile": "sp_d00_f0001_normal.png"
+    },
+    "sp_d00_f0002.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 2,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0002.png",
+      "normalFile": "sp_d00_f0002_normal.png"
+    },
+    "sp_d00_f0003.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 3,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0003.png",
+      "normalFile": "sp_d00_f0003_normal.png"
+    },
+    "sp_d00_f0004.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 4,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0004.png",
+      "normalFile": "sp_d00_f0004_normal.png"
+    },
+    "sp_d00_f0005.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 5,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0005.png",
+      "normalFile": "sp_d00_f0005_normal.png"
+    },
+    "sp_d00_f0006.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 6,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0006.png",
+      "normalFile": "sp_d00_f0006_normal.png"
+    },
+    "sp_d00_f0007.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 7,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0007.png",
+      "normalFile": "sp_d00_f0007_normal.png"
+    },
+    "sp_d00_f0008.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 8,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0008.png",
+      "normalFile": "sp_d00_f0008_normal.png"
+    },
+    "sp_d00_f0009.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 9,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0009.png",
+      "normalFile": "sp_d00_f0009_normal.png"
+    },
+    "sp_d00_f0010.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 10,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0010.png",
+      "normalFile": "sp_d00_f0010_normal.png"
+    },
+    "sp_d00_f0011.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 11,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0011.png",
+      "normalFile": "sp_d00_f0011_normal.png"
+    },
+    "sp_d00_f0012.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 12,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0012.png",
+      "normalFile": "sp_d00_f0012_normal.png"
+    },
+    "sp_d00_f0013.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 13,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0013.png",
+      "normalFile": "sp_d00_f0013_normal.png"
+    },
+    "sp_d00_f0014.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 14,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0014.png",
+      "normalFile": "sp_d00_f0014_normal.png"
+    },
+    "sp_d00_f0015.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 15,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0015.png",
+      "normalFile": "sp_d00_f0015_normal.png"
+    },
+    "sp_d00_f0016.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 16,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0016.png",
+      "normalFile": "sp_d00_f0016_normal.png"
+    },
+    "sp_d00_f0017.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 17,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0017.png",
+      "normalFile": "sp_d00_f0017_normal.png"
+    },
+    "sp_d00_f0018.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 18,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0018.png",
+      "normalFile": "sp_d00_f0018_normal.png"
+    },
+    "sp_d00_f0019.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 19,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0019.png",
+      "normalFile": "sp_d00_f0019_normal.png"
+    },
+    "sp_d00_f0020.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 20,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0020.png",
+      "normalFile": "sp_d00_f0020_normal.png"
+    },
+    "sp_d00_f0021.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 21,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0021.png",
+      "normalFile": "sp_d00_f0021_normal.png"
+    },
+    "sp_d00_f0022.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 22,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0022.png",
+      "normalFile": "sp_d00_f0022_normal.png"
+    },
+    "sp_d00_f0023.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 23,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0023.png",
+      "normalFile": "sp_d00_f0023_normal.png"
+    },
+    "sp_d00_f0024.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 24,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "sp_d00_f0024.png",
+      "normalFile": "sp_d00_f0024_normal.png"
+    }
+  },
+  "meta": {
+    "app": "Pixel Egor",
+    "version": "17.11.0",
+    "format": "RGBA8888",
+    "sourceScene": "Scene",
+    "origin": "top-left",
+    "trimmed": false,
+    "fps": 24.0,
+    "frameStep": 1,
+    "directions": 1,
+    "pixelsPerUnit": 60.871717340399655,
+    "pairMethod": null,
+    "firstFacing": null,
+    "cameraFraming": "PIXELS",
+    "heroHeightPx": 96,
+    "canvasMode": "FIXED",
+    "canvasSize": {
+      "w": 200,
+      "h": 150
+    },
+    "ditherCellSize": 1,
+    "lighting": "STUDIO",
+    "unlit": true,
+    "metersPerUnit": 1.0,
+    "pixelsPerMeter": 60.871717340399655,
+    "palette": "NONE",
+    "images": [],
+    "frameTags": [
+      {
+        "name": "sp_d00",
+        "from": 0,
+        "to": 23,
+        "direction": "forward"
+      }
+    ],
+    "animationClips": [],
+    "timelineMarkers": [],
+    "splitAnimations": false,
+    "animationSource": null,
+    "animationBoundary": "start-inclusive / next-start-exclusive; incoming clip owns NLA overlap",
+    "normalSpace": "view",
+    "normalStyle": "LEGACY",
+    "normalAxes": null,
+    "normalEncoding": "Workbench MatCap / Standard display",
+    "normalY": "up",
+    "warnings": []
+  }
+}

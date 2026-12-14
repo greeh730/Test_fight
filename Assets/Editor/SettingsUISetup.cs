@@ -427,7 +427,6 @@ namespace Combat.Editor
             CreateSliderItem("RuneBarHeight", parent, "Высота строки", 16f, 64f, 48f, "48 px", ref yPos, sliderGap, new Color(0.68f, 0.45f, 0.95f));
             CreateSliderItem("RuneBarOffsetY", parent, "Отступ над колесом (Y)", 0f, 80f, 26f, "26 px", ref yPos, sliderGap, new Color(0.68f, 0.45f, 0.95f));
             CreateSliderItem("RuneBarOffsetX", parent, "Смещение по X", -100f, 100f, 0f, "0 px", ref yPos, sliderGap, new Color(0.68f, 0.45f, 0.95f));
-            CreateToggleItem("ShowRuneBarOnlyInMagic", parent, "Только в стойке магии", true, ref yPos, toggleGap);
 
             yPos -= 6f;
 
@@ -863,8 +862,6 @@ namespace Combat.Editor
                 var rbxVal = combatCol.Find("RuneBarOffsetXGroup/RuneBarOffsetXValueText");
                 if (rbxVal != null) so.FindProperty("runeBarOffsetXValueText").objectReferenceValue = rbxVal.GetComponent<Text>();
 
-                var rbmToggle = combatCol.Find("ShowRuneBarOnlyInMagicToggle");
-                if (rbmToggle != null) so.FindProperty("showRuneBarOnlyInMagicToggle").objectReferenceValue = rbmToggle.GetComponent<Toggle>();
 
                 var hitToggle = combatCol.Find("ShowHitboxesToggle");
                 if (hitToggle != null) so.FindProperty("showHitboxesToggle").objectReferenceValue = hitToggle.GetComponent<Toggle>();

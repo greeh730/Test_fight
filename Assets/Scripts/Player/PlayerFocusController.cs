@@ -15,7 +15,7 @@ namespace Combat.Player
         [Header("--- 1. Ячейки и жидкость (Единый ресурс) ---")]
         [Tooltip("Количество ячеек в вертикальной шкале (адаптивно меняется во время игры)")]
         [Range(1, FocusLiquidSimulation.MaxSupportedCells)]
-        [SerializeField] private int maxCells = 6;
+        [SerializeField] private int maxCells = 1;
 
         [Tooltip("Объем жидкости для полного заполнения одной ячейки (100 = 1 ячейка)")]
         [Min(10f)]
@@ -23,7 +23,7 @@ namespace Combat.Player
 
         [Tooltip("Начальное количество полных фиолетовых ячеек при старте игры")]
         [Range(0, FocusLiquidSimulation.MaxSupportedCells)]
-        [SerializeField] private int startingFilledCells = 2;
+        [SerializeField] private int startingFilledCells = 1;
 
         [Tooltip("Стоимость удара фокуса в полных фиолетовых ячейках")]
         [Min(1)]
@@ -32,31 +32,6 @@ namespace Combat.Player
         [Tooltip("Максимальная длительность прицеливания в фокусе (в сек. реального времени)")]
         [Range(0.5f, 10f)]
         [SerializeField] private float maxFocusAimDuration = 3.5f;
-
-        [Header("--- 1b. Награды жидкостью за крутые действия ---")]
-        [Min(0f)]
-        [SerializeField] private float focusGainOnKill = 60f;
-
-        [Min(0f)]
-        [SerializeField] private float focusGainOnParry = 45f;
-
-        [Min(0f)]
-        [SerializeField] private float focusGainOnDodge = 35f;
-
-        [Min(0f)]
-        [SerializeField] private float focusGainOnStaminaBreak = 30f;
-
-        [Min(0f)]
-        [SerializeField] private float focusGainOnHit = 15f;
-
-        [Min(0f)]
-        [SerializeField] private float focusGainOnAirJuggleHit = 22f;
-
-        [Min(0f)]
-        [SerializeField] private float focusGainOnDummyBreak = 50f;
-
-        [Min(0f)]
-        [SerializeField] private float lethalWeakPointBonusLiquid = 25f;
 
         [Header("--- 1c. Legacy поля (сохранены для совместимости) ---")]
         [Min(10f)]
@@ -132,19 +107,11 @@ namespace Combat.Player
         public int StartingFilledCells { get => Mathf.Clamp(startingFilledCells, 0, MaxCells); set => startingFilledCells = Mathf.Clamp(value, 0, MaxCells); }
         public int FocusStrikeCellCost { get => Mathf.Clamp(focusStrikeCellCost, 1, MaxCells); set => focusStrikeCellCost = Mathf.Clamp(value, 1, MaxCells); }
         public float MaxFocusAimDuration { get => Mathf.Max(0.5f, maxFocusAimDuration); set => maxFocusAimDuration = Mathf.Max(0.5f, value); }
-        public float FocusGainOnKill { get => focusGainOnKill; set => focusGainOnKill = Mathf.Max(0f, value); }
-        public float FocusGainOnDodge { get => focusGainOnDodge; set => focusGainOnDodge = Mathf.Max(0f, value); }
-        public float FocusGainOnStaminaBreak { get => focusGainOnStaminaBreak; set => focusGainOnStaminaBreak = Mathf.Max(0f, value); }
-        public float FocusGainOnAirJuggleHit { get => focusGainOnAirJuggleHit; set => focusGainOnAirJuggleHit = Mathf.Max(0f, value); }
-        public float FocusGainOnDummyBreak { get => focusGainOnDummyBreak; set => focusGainOnDummyBreak = Mathf.Max(0f, value); }
-        public float LethalWeakPointBonusLiquid { get => lethalWeakPointBonusLiquid; set => lethalWeakPointBonusLiquid = Mathf.Max(0f, value); }
 
         public float MaxFocus { get => MaxCells * UnitsPerCell; set => maxFocus = Mathf.Max(1f, value); }
         public float ActivationThreshold { get => FocusStrikeCellCost * UnitsPerCell; set => activationThreshold = Mathf.Max(0f, value); }
         public float FocusDrainRate { get => focusDrainRate; set => focusDrainRate = Mathf.Max(0f, value); }
         public float StartingFocus { get => StartingFilledCells * UnitsPerCell; set => startingFocus = value; }
-        public float FocusGainOnHit { get => focusGainOnHit; set => focusGainOnHit = Mathf.Max(0f, value); }
-        public float FocusGainOnParry { get => focusGainOnParry; set => focusGainOnParry = Mathf.Max(0f, value); }
         public float TimeScaleInFocus { get => timeScaleInFocus; set => timeScaleInFocus = Mathf.Clamp(value, 0.01f, 1f); }
         public float CameraZoomMultiplier { get => cameraZoomMultiplier; set => cameraZoomMultiplier = Mathf.Max(0.5f, value); }
         public float TransitionDuration { get => transitionDuration; set => transitionDuration = Mathf.Max(0.01f, value); }

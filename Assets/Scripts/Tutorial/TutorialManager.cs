@@ -17,7 +17,7 @@ namespace Combat.Tutorial
         EnterDummyArena = 1,
         SettingsWheelStep = 2,
         DummySwordHits = 3,
-        ArcheStancePrompt = 4,
+        ArcheIntroduction = 4,
         ArcheExplanation = 5,
         ArcheCastTask = 6,
         EnterVovaArena = 7,
@@ -52,7 +52,6 @@ namespace Combat.Tutorial
         [SerializeField] private SectorBarrierDoor2D doorToDummy;
         [SerializeField] private SectorBarrierDoor2D doorToVova;
         [SerializeField] private SectorBarrierDoor2D doorToExit;
-        [SerializeField] private VictoryCrystal exitCrystal;
 
         [Header("--- Trigger Zones ---")]
         [SerializeField] private TutorialTriggerZone dummyRoomTriggerZone;
@@ -60,7 +59,6 @@ namespace Combat.Tutorial
 
         [Header("--- UI References ---")]
         [SerializeField] private DialogueManager dialogueManager;
-        [SerializeField] private TutorialObjectiveHUD objectiveHUD;
         [SerializeField] private FocusUI focusUI;
         [SerializeField] private FencingWheelUI wheelUI;
         [SerializeField] private CombatSettingsUI settingsUI;
@@ -70,7 +68,6 @@ namespace Combat.Tutorial
 
         private PlayerController2D _player;
         private PlayerCapabilityController _caps;
-        private FencingWheel _wheel;
         private PlayerMagicManager _magicManager;
 
         public TutorialPhase CurrentPhase => currentPhase;
@@ -107,11 +104,14 @@ namespace Combat.Tutorial
         private void OnEnable()
         {
             CombatDummy2D.OnAnyDummyHit += HandleDummyHit;
-            FireballProjectile.OnAnyFireballHitDummy += HandleFireballHitDummy;
-            FireballProjectile.OnAnyFireballMissed += HandleFireballMissed;
             CombatSettingsUI.OnSettingsClosed += HandleSettingsClosed;
             CombatSettingsUI.OnShowWheelToggled += HandleWheelToggledInSettings;
             DialogueManager.OnLineStarted += HandleDialogueLineStarted;
+            EnsureReferences();
+            if (_magicManager != null)
+            {
+                _magicManager.OnSpellCastSucceeded += HandleTutorialSpellSucceeded;
+            }
 
             if (dummyRoomTriggerZone != null)
             {
@@ -130,8 +130,10 @@ namespace Combat.Tutorial
         private void OnDisable()
         {
             CombatDummy2D.OnAnyDummyHit -= HandleDummyHit;
-            FireballProjectile.OnAnyFireballHitDummy -= HandleFireballHitDummy;
-            FireballProjectile.OnAnyFireballMissed -= HandleFireballMissed;
+            if (_magicManager != null)
+            {
+                _magicManager.OnSpellCastSucceeded -= HandleTutorialSpellSucceeded;
+            }
             CombatSettingsUI.OnSettingsClosed -= HandleSettingsClosed;
             CombatSettingsUI.OnShowWheelToggled -= HandleWheelToggledInSettings;
             DialogueManager.OnLineStarted -= HandleDialogueLineStarted;
@@ -150,12 +152,10 @@ namespace Combat.Tutorial
             }
         }
 
-        private string _lastVovaDuelInstruction = null;
-
         private void Update()
         {
             // Начиная с обучения Архе/Фокусу вертикальная шкала ячеек видна в UI
-            if (currentPhase >= TutorialPhase.ArcheStancePrompt && currentPhase <= TutorialPhase.CompleteAndExit)
+            if (currentPhase >= TutorialPhase.ArcheIntroduction && currentPhase <= TutorialPhase.CompleteAndExit)
             {
                 if (focusUI != null && !focusUI.gameObject.activeSelf)
                 {
@@ -170,66 +170,6 @@ namespace Combat.Tutorial
                     FocusManager.Instance.EnsureMinimumCells(1, instantVisual: false);
                 }
             }
-
-            if (currentPhase == TutorialPhase.VovaDuel)
-            {
-                UpdateVovaDuelHUD();
-            }
-        }
-
-        private void UpdateVovaDuelHUD()
-        {
-            if (objectiveHUD == null) return;
-
-            bool isFocusActive = FocusManager.Instance != null && FocusManager.Instance.IsFocusActive;
-            bool isVovaStunned = vovaController != null && vovaController.IsStunned;
-
-            string instruction;
-            string progress;
-            string header = "ДОБИВАНИЕ ВОВЫ";
-
-            if (!isFocusActive)
-            {
-                if (isVovaStunned)
-                {
-                    instruction = "⭐ ВОВА ОГЛУШЁН! Зажмите и удерживайте [ПКМ] для перехода в Режим Фокуса!";
-                    progress = "Удерживайте [ПКМ] (Фокус)";
-                }
-                else
-                {
-                    instruction = "Оглушите Вову: сбивайте его выносливость (жёлтая шкала) ударами меча или парированием!";
-                    progress = "Сбейте выносливость Вовы";
-                }
-            }
-            else
-            {
-                float tension = (FocusManager.Instance.ActiveCircleCharge != null)
-                    ? FocusManager.Instance.ActiveCircleCharge.GetTension01()
-                    : 0f;
-
-                float threshold = FocusManager.Instance.maxTensionThreshold;
-
-                if (tension < threshold)
-                {
-                    instruction = "Оттяните мышь НАЗАД (как тетиву лука), наводя белую линию на Вову!";
-                    progress = $"Натяжение: {(tension / threshold * 100f):F0}%";
-                }
-                else
-                {
-                    instruction = "⚔️ ЗАМАХ МАКСИМАЛЕН! Нажмите [ЛКМ] для смертельного выпада!";
-                    progress = "Нажмите [ЛКМ] (Удар!)";
-                }
-            }
-
-            if (instruction != _lastVovaDuelInstruction)
-            {
-                _lastVovaDuelInstruction = instruction;
-                objectiveHUD.ShowObjective(instruction, progress, header);
-            }
-            else
-            {
-                objectiveHUD.UpdateProgress(progress);
-            }
         }
 
         public void EnsureReferences()
@@ -237,11 +177,9 @@ namespace Combat.Tutorial
             if (_player == null) _player = FindAnyObjectByType<PlayerController2D>();
             if (_caps == null && _player != null) _caps = _player.GetComponent<PlayerCapabilityController>();
             if (_caps == null) _caps = PlayerCapabilityController.Instance;
-            if (_wheel == null) _wheel = FindAnyObjectByType<FencingWheel>();
             if (_magicManager == null && _player != null) _magicManager = _player.GetComponent<PlayerMagicManager>();
 
             if (dialogueManager == null) dialogueManager = DialogueManager.Instance;
-            if (objectiveHUD == null) objectiveHUD = TutorialObjectiveHUD.Instance;
             if (focusUI == null) focusUI = FindAnyObjectByType<FocusUI>(FindObjectsInactive.Include);
             if (wheelUI == null) wheelUI = FindAnyObjectByType<FencingWheelUI>(FindObjectsInactive.Include);
             if (settingsUI == null) settingsUI = FindAnyObjectByType<CombatSettingsUI>(FindObjectsInactive.Include);
@@ -249,7 +187,7 @@ namespace Combat.Tutorial
             if (vovaPortraitSprite == null)
             {
 #if UNITY_EDITOR
-                vovaPortraitSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Vova/Ходьба/Ходьба1/0000.png");
+                vovaPortraitSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Prefabs/Enemies/Vova/Art/Ходьба/Ходьба1/0000.png");
 #endif
             }
         }
@@ -297,20 +235,8 @@ namespace Combat.Tutorial
             if (doorToVova != null) doorToVova.SetClosed(true, instant: true);
             if (doorToExit != null) doorToExit.SetClosed(true, instant: true);
 
-            // Блокируем магию только на Огонь: заклинание Туман полностью исключено из обучения
-            if (_magicManager != null)
-            {
-                var fireSpell = _magicManager.GetComponent<FireSpell>();
-                if (fireSpell != null)
-                {
-                    _magicManager.LockToSpell(fireSpell);
-                }
-                var fogSpell = _magicManager.GetComponent<FogSpell>();
-                if (fogSpell != null)
-                {
-                    fogSpell.enabled = false;
-                }
-            }
+            // Блокируем магию на обучающем заклинании
+            LockTutorialSpell();
 
             // Стартовый диалог в коридоре
             if (dialogueManager != null)
@@ -355,13 +281,6 @@ namespace Combat.Tutorial
                 dialogueManager.PlaySequence(TutorialDialogueData.GetEnterDummyArenaLines(), () =>
                 {
                     currentPhase = TutorialPhase.SettingsWheelStep;
-                    if (objectiveHUD != null)
-                    {
-                        objectiveHUD.ShowObjective(
-                            "Откройте меню настроек (Esc) и включите «Отображать колесо в UI».",
-                            "Включите колесо фехтования в настройках (Esc)"
-                        );
-                    }
                     Debug.Log("<color=#00FFAA>[TUTORIAL]</color> Ожидание открытия настроек по Esc и включения колеса фехтования.");
                 });
             }
@@ -372,29 +291,9 @@ namespace Combat.Tutorial
         // ==========================================
         private void HandleWheelToggledInSettings(bool isWheelOn)
         {
-            if (currentPhase == TutorialPhase.SettingsWheelStep)
+            if (currentPhase == TutorialPhase.SettingsWheelStep && isWheelOn)
             {
-                if (isWheelOn)
-                {
-                    Debug.Log("<color=#00FFAA>[TUTORIAL]</color> Игрок включил колесо в настройках!");
-                    if (objectiveHUD != null)
-                    {
-                        objectiveHUD.ShowObjective(
-                            "Отлично! Закройте меню настроек (Esc или ✕), чтобы продолжить.",
-                            "Колесо фехтования включено [✓]"
-                        );
-                    }
-                }
-                else
-                {
-                    if (objectiveHUD != null)
-                    {
-                        objectiveHUD.ShowObjective(
-                            "Включите «Отображать колесо в UI» в секции колеса фехтования.",
-                            "Включите колесо фехтования в настройках (Esc)"
-                        );
-                    }
-                }
+                Debug.Log("<color=#00FFAA>[TUTORIAL]</color> Игрок включил колесо в настройках!");
             }
         }
 
@@ -409,17 +308,6 @@ namespace Combat.Tutorial
                 if (isWheelOn)
                 {
                     OnWheelSuccessfullyEnabled();
-                }
-                else
-                {
-                    // Игрок закрыл настройки, не включив колесо — требуем обязательно включить
-                    if (objectiveHUD != null)
-                    {
-                        objectiveHUD.ShowObjective(
-                            "Вы не включили колесо! Нажмите Esc и включите «Отображать колесо в UI».",
-                            "Обязательно включите колесо в настройках (Esc)"
-                        );
-                    }
                 }
             }
         }
@@ -439,13 +327,6 @@ namespace Combat.Tutorial
                     }
 
                     dummyHitsCount = 0;
-                    if (objectiveHUD != null)
-                    {
-                        objectiveHUD.ShowObjective(
-                            "Зажмите ЛКМ и проведите мышью по направлениям, чтобы нанести удар.",
-                            $"Удар по манекену 0/{requiredDummyHits}"
-                        );
-                    }
                 });
             }
         }
@@ -458,10 +339,6 @@ namespace Combat.Tutorial
             if (currentPhase != TutorialPhase.DummySwordHits) return;
 
             dummyHitsCount++;
-            if (objectiveHUD != null)
-            {
-                objectiveHUD.UpdateCounter(dummyHitsCount, requiredDummyHits, "Удар по манекену");
-            }
 
             if (dummyHitsCount >= requiredDummyHits)
             {
@@ -471,59 +348,23 @@ namespace Combat.Tutorial
 
         private void OnDummyHitsCompleted()
         {
-            currentPhase = TutorialPhase.ArcheStancePrompt;
-
-            if (objectiveHUD != null)
-            {
-                objectiveHUD.HideObjective();
-            }
+            currentPhase = TutorialPhase.ArcheIntroduction;
 
             if (dialogueManager != null)
             {
-                dialogueManager.PlaySequence(TutorialDialogueData.GetAfterDummySwordHitsLines(), () =>
-                {
-                    // Разрешаем переход в стойку Архе по Ctrl
-                    if (_caps != null)
-                    {
-                        _caps.AllowStanceToggle = true;
-                    }
-
-                    StartCoroutine(WaitForArcheStanceSwitch());
-                });
+                dialogueManager.PlaySequence(TutorialDialogueData.GetAfterDummySwordHitsLines(), BeginArcheExplanation);
             }
-        }
-
-        private IEnumerator WaitForArcheStanceSwitch()
-        {
-            while (_wheel != null && _wheel.CurrentStance != StanceType.Magic)
-            {
-                yield return null;
-            }
-
-            OnArcheStanceEntered();
         }
 
         // ==========================================
         // ФАЗА 4: ПЕРЕХОД НА АРХЕ И ОБЪЯСНЕНИЕ
         // ==========================================
-        private void OnArcheStanceEntered()
+        private void BeginArcheExplanation()
         {
             currentPhase = TutorialPhase.ArcheExplanation;
 
-            // Настраиваем только огненное заклинание (Туман полностью отключён)
-            if (_magicManager != null)
-            {
-                var fireSpell = _magicManager.GetComponent<FireSpell>();
-                if (fireSpell != null)
-                {
-                    _magicManager.LockToSpell(fireSpell);
-                }
-                var fogSpell = _magicManager.GetComponent<FogSpell>();
-                if (fogSpell != null)
-                {
-                    fogSpell.enabled = false;
-                }
-            }
+            // Настраиваем обучающее заклинание
+            LockTutorialSpell();
 
             // Подписываемся на события заклинания
             var activeSpell = _magicManager != null ? _magicManager.CurrentActiveSpell : null;
@@ -542,11 +383,6 @@ namespace Combat.Tutorial
                     if (_caps != null)
                     {
                         _caps.SetArcheTutorialMode();
-                    }
-
-                    if (objectiveHUD != null)
-                    {
-                        objectiveHUD.ShowObjective("Успешно сложите комбинацию рун и попадите по манекену.");
                     }
                 });
             }
@@ -602,24 +438,9 @@ namespace Combat.Tutorial
             // 4. Комедийная микро-пауза в полной темноте и тишине
             yield return new WaitForSecondsRealtime(0.20f);
 
-            // 5. Очищаем остатки взрыва, горящие частицы и статусы
-            var explosions = FindObjectsByType<FireExplosion>();
-            for (int i = 0; i < explosions.Length; i++)
-            {
-                if (explosions[i] != null) Destroy(explosions[i].gameObject);
-            }
-
-            var embers = FindObjectsByType<FireEmber>();
-            for (int i = 0; i < embers.Length; i++)
-            {
-                if (embers[i] != null) Destroy(embers[i].gameObject);
-            }
-
+            // 5. Восстанавливаем состояние игрока
             if (_player != null)
             {
-                var burn = _player.GetComponent<BurnStatusEffect>();
-                if (burn != null) Destroy(burn);
-
                 var pHealth = _player.GetComponent<Combat.Player.PlayerHealth2D>();
                 if (pHealth != null)
                 {
@@ -658,16 +479,8 @@ namespace Combat.Tutorial
                 camFollow.SnapToTarget();
             }
 
-            // Сброс и мгновенная готовность заклинания огня
-            if (_magicManager != null)
-            {
-                var fireSpell = _magicManager.GetComponent<FireSpell>();
-                if (fireSpell != null)
-                {
-                    fireSpell.ResetSpellImmediate();
-                    _magicManager.LockToSpell(fireSpell);
-                }
-            }
+            // Сброс и мгновенная готовность обучающего заклинания
+            LockTutorialSpell();
 
             // 6. Восстанавливаем звук и мгновенно проявляем картинку БЕЗ РАССЕИВАНИЯ
             AudioListener.pause = false;
@@ -684,46 +497,34 @@ namespace Combat.Tutorial
             {
                 if (dialogueManager != null)
                 {
-                    dialogueManager.PlaySequence(TutorialDialogueData.GetFirstExplosionFailLines(), () =>
-                    {
-                        if (objectiveHUD != null)
-                        {
-                            objectiveHUD.ShowObjective("Успешно сложите комбинацию рун и попадите по манекену.");
-                        }
-                    });
+                    dialogueManager.PlaySequence(TutorialDialogueData.GetFirstExplosionFailLines());
                 }
             }
             else
             {
                 if (dialogueManager != null)
                 {
-                    dialogueManager.PlayNextExplosionFailPhrase(() =>
-                    {
-                        if (objectiveHUD != null)
-                        {
-                            objectiveHUD.ShowObjective("Успешно сложите комбинацию рун и попадите по манекену.");
-                        }
-                    });
-                }
-                else if (objectiveHUD != null)
-                {
-                    objectiveHUD.ShowObjective("Успешно сложите комбинацию рун и попадите по манекену.");
+                    dialogueManager.PlayNextExplosionFailPhrase();
                 }
             }
         }
 
-        private void HandleFireballMissed(FireballProjectile projectile)
+        private void LockTutorialSpell()
         {
-            if (currentPhase != TutorialPhase.ArcheCastTask || hasArcheHitDummy) return;
-
-            // Воспроизводится одна из 4 фраз при промахе (без повторений)
-            if (dialogueManager != null)
+            if (_magicManager == null) return;
+            BaseMagicSpell tutorialSpell = _magicManager.GetComponent<SwapSpell>();
+            if (tutorialSpell == null && _magicManager.AvailableSpells != null && _magicManager.AvailableSpells.Count > 0)
             {
-                dialogueManager.PlayNextSpellMissPhrase();
+                tutorialSpell = _magicManager.AvailableSpells[0];
+            }
+            if (tutorialSpell != null)
+            {
+                tutorialSpell.ResetSpellImmediate();
+                _magicManager.LockToSpell(tutorialSpell);
             }
         }
 
-        private void HandleFireballHitDummy(FireballProjectile projectile, CombatDummy2D hitDummy)
+        private void HandleTutorialSpellSucceeded(BaseMagicSpell spell)
         {
             if (currentPhase != TutorialPhase.ArcheCastTask || hasArcheHitDummy) return;
 
@@ -734,11 +535,6 @@ namespace Combat.Tutorial
         private void OnArcheTaskSuccess()
         {
             currentPhase = TutorialPhase.EnterVovaArena;
-
-            if (objectiveHUD != null)
-            {
-                objectiveHUD.HideObjective();
-            }
 
             if (dialogueManager != null)
             {
@@ -793,12 +589,6 @@ namespace Combat.Tutorial
         {
             currentPhase = TutorialPhase.VovaDuel;
 
-            // Переключаем игрока в стойку фехтования и блокируем Архе
-            if (_wheel != null)
-            {
-                _wheel.SetStance(StanceType.Fencing);
-            }
-
             // Настраиваем способности: фехтование + режим фокуса. Архе заблокировано. Игрок бессмертен.
             if (_caps != null)
             {
@@ -813,14 +603,6 @@ namespace Combat.Tutorial
 
             // Показываем индикатор фокуса слева сверху
             UnlockAndShowFocusUI();
-
-            // Показываем плашку задания справа сверху
-            if (objectiveHUD != null)
-            {
-                objectiveHUD.ShowObjective(
-                    "Оглушите противника, зажмите ПКМ, наведите белую линию на противника и при максимальном натяжении нажмите ЛКМ."
-                );
-            }
         }
 
         private void HandleDialogueLineStarted(DialogueLine line)
@@ -828,7 +610,7 @@ namespace Combat.Tutorial
             if (line == null) return;
 
             // Как только Незнакомец начинает объяснять механику стойки фокуса — сразу добавляем её в UI слева сверху
-            if (line.eventTag == "ShowFocusStanceUI" || line.eventTag == "StartVovaFight" ||
+            if (line.eventTag == "ShowFocusUI" || line.eventTag == "StartVovaFight" ||
                 (!string.IsNullOrEmpty(line.text) && (line.text.Contains("сфокусированные") || line.text.Contains("стойку фокуса"))))
             {
                 UnlockAndShowFocusUI();
@@ -870,12 +652,6 @@ namespace Combat.Tutorial
             if (currentPhase != TutorialPhase.VovaDuel) return;
 
             currentPhase = TutorialPhase.VovaDefeated;
-            _lastVovaDuelInstruction = null;
-
-            if (objectiveHUD != null)
-            {
-                objectiveHUD.HideObjective();
-            }
 
             if (dialogueManager != null)
             {

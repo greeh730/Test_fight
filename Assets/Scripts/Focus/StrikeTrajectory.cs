@@ -361,9 +361,11 @@ public class StrikeTrajectory : MonoBehaviour
         float tension01 = circle != null ? circle.GetTension01() : 0f;
         float currentLength = Mathf.Lerp(minLineLength, lineLength, tension01);
 
-        // Начинаем линию на расстоянии radPlayer = 0.4f от центра игрока в сторону strikeDir
-        Vector3 lineStart = anchor + (Vector3)(strikeDir * radPlayer);
-        Vector3 lineEnd = anchor + (Vector3)(strikeDir * Mathf.Max(currentLength, radPlayer + 0.1f));
+        // Начинаем линию ровно от края хитбокса Иво в сторону strikeDir
+        Vector3 lineStart = playerAnchor != null
+            ? FocusManager.ComputePlayerHitboxEdgeOrigin(playerAnchor.gameObject, strikeDir)
+            : anchor + (Vector3)(strikeDir * radPlayer);
+        Vector3 lineEnd = lineStart + (Vector3)(strikeDir * Mathf.Max(currentLength, 0.1f));
         lineStart.z = -1f;
         lineEnd.z = -1f;
 

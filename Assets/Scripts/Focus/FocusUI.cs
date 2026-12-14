@@ -5,9 +5,10 @@ using Combat.Settings;
 
 /// <summary>
 /// Вертикальный HUD-индикатор шкалы ячеек слева на экране.
-/// Отображает 2D-симуляцию жидкости (#C9FF00 при наливании сверху, #9400FF при полном заполнении ячейки)
+/// Отображает 2D-симуляцию жидкости (#C9FF00 при наливании сверху, #FFE478 при полном заполнении ячейки)
 /// и динамически перестраивается при изменении количества ячеек во время игры.
 /// </summary>
+[ExecuteAlways]
 public class FocusUI : MonoBehaviour
 {
     [Header("Настройки вертикальной шкалы жидкости")]
@@ -15,35 +16,31 @@ public class FocusUI : MonoBehaviour
     [Range(0.75f, 2.0f)]
     [SerializeField] private float displayPixelScale = 1.15f;
 
+    [Header("Оправа Архе")]
+    [SerializeField] private Sprite topFrame;
+    [SerializeField] private Sprite middleFrame;
+    [SerializeField] private Sprite bottomFrame;
+    [SerializeField] private Combat.Cutscene.CutsceneTrigger2D revealDuringFocusLesson;
+
     [Tooltip("Цвет льющейся и частично заполненной жидкости (#C9FF00)")]
+    [InspectorName("Частичное заполнение")]
     [SerializeField] private Color pouringLiquidColor = new Color(201f / 255f, 1f, 0f, 1f);
 
-    [Tooltip("Цвет полностью заполненной готовой ячейки (#9400FF)")]
-    [SerializeField] private Color filledPurpleColor = new Color(148f / 255f, 0f, 1f, 1f);
+    [Tooltip("Цвет полностью заполненной готовой ячейки (#FFE478)")]
+    [InspectorName("Готовая ячейка")]
+    [SerializeField] private Color readyCellColor = new Color(1f, 228f / 255f, 120f / 255f, 1f);
 
     [Tooltip("Цвет рамки и перегородок (#040406)")]
+    [InspectorName("Ободок ячейки")]
     [SerializeField] private Color frameColor = new Color(4f / 255f, 4f / 255f, 6f / 255f, 1f);
 
     [Tooltip("Цвет пустых стеклянных ячеек")]
+    [InspectorName("Фон пустой ячейки")]
     [SerializeField] private Color emptyChamberColor = new Color(0.055f, 0.065f, 0.085f, 0.90f);
-
-    [Header("Legacy UI Ссылки (скрываются автоматически)")]
-    public Image image;
-    public Image backgroundImage;
-    public Image glowAuraImage;
-    public Text percentText;
-    public Color normalColor = new Color(0.79f, 1.0f, 0.0f, 1.0f);
-    public Color normalBgColor = new Color(0.02f, 0.02f, 0.03f, 0.92f);
-    public Color fullColor = new Color(0.58f, 0.0f, 1.0f, 1.0f);
-    public Color fullGlowColor = new Color(0.58f, 0.0f, 1.0f, 0.55f);
-    public Color fullBgColor = new Color(0.04f, 0.02f, 0.06f, 0.95f);
 
     private RectTransform _rectTransform;
     private RawImage _liquidRawImage;
     private RectTransform _liquidRawRt;
-    private RawImage _glowBackdrop;
-    private RectTransform _glowBackdropRt;
-    private Texture2D _glowTex;
 
     private FocusLiquidSimulation _sim;
     private FocusManager _boundManager;
@@ -55,28 +52,28 @@ public class FocusUI : MonoBehaviour
     private float _baseScale = 1.0f;
     private float _punchScale = 1.0f;
     private float _shakeTimer;
-    private float _warningGlowTimer;
     private float _playerSearchCooldown;
+    private bool _previewDirty = true;
 
-    private void Awake()
-    {
-        _rectTransform = GetComponent<RectTransform>();
-        DisableLegacyHorizontalVisuals();
-        EnsureLiquidVisualHierarchy();
-        ApplyCurrentSettings();
-    }
+    private void OnValidate() => _previewDirty = true;
 
     private void OnEnable()
     {
-        DisableLegacyHorizontalVisuals();
+        if (!Application.IsPlaying(gameObject))
+        {
+            RenderEditorPreview();
+            return;
+        }
+
         EnsureLiquidVisualHierarchy();
+        UpdateLessonVisibility();
         ApplyCurrentSettings();
         BindManager();
     }
 
     private void Start()
     {
-        DisableLegacyHorizontalVisuals();
+        if (!Application.IsPlaying(gameObject)) return;
         ApplyCurrentSettings();
         BindManager();
     }
@@ -84,6 +81,12 @@ public class FocusUI : MonoBehaviour
     private void OnDisable()
     {
         UnbindManager();
+        if (!Application.IsPlaying(gameObject))
+        {
+            if (_liquidRawImage != null) DestroyImmediate(_liquidRawImage.gameObject);
+            _sim?.Dispose();
+            _sim = null;
+        }
     }
 
     private void OnDestroy()
@@ -94,87 +97,19 @@ public class FocusUI : MonoBehaviour
             _sim.Dispose();
             _sim = null;
         }
-        if (_glowTex != null)
-        {
-            if (Application.isPlaying) Destroy(_glowTex);
-            else DestroyImmediate(_glowTex);
-            _glowTex = null;
-        }
-    }
-
-    private void DisableLegacyHorizontalVisuals()
-    {
-        if (backgroundImage == null) backgroundImage = GetComponent<Image>();
-        if (backgroundImage != null) backgroundImage.enabled = false;
-
-        var rootOutline = GetComponent<Outline>();
-        if (rootOutline != null) rootOutline.enabled = false;
-
-        var mask = GetComponent<Mask>();
-        if (mask != null) mask.enabled = false;
-
-        var rectMask = GetComponent<RectMask2D>();
-        if (rectMask != null) rectMask.enabled = false;
-
-        if (image != null && image.gameObject != gameObject)
-        {
-            image.gameObject.SetActive(false);
-        }
-        if (glowAuraImage != null && glowAuraImage.gameObject != gameObject)
-        {
-            glowAuraImage.gameObject.SetActive(false);
-        }
-        if (percentText != null && percentText.gameObject != gameObject)
-        {
-            percentText.gameObject.SetActive(false);
-        }
-
-        string[] legacyNames = { "Fill", "FillImage", "Bar", "Label", "GlowAura" };
-        for (int i = 0; i < legacyNames.Length; i++)
-        {
-            Transform legacy = transform.Find(legacyNames[i]);
-            if (legacy != null)
-            {
-                legacy.gameObject.SetActive(false);
-            }
-        }
     }
 
     private void EnsureLiquidVisualHierarchy()
     {
         if (_sim == null)
         {
-            int initCells = FocusManager.Instance != null ? FocusManager.Instance.MaxCells : 6;
-            float units = FocusManager.Instance != null ? FocusManager.Instance.UnitsPerCell : 100f;
+            var manager = Application.IsPlaying(gameObject) ? FocusManager.Instance : null;
+            int initCells = manager != null ? manager.MaxCells : 6;
+            float units = manager != null ? manager.UnitsPerCell : 100f;
             _sim = new FocusLiquidSimulation(initCells, units);
         }
 
         SyncSimulationPalette();
-
-        // Мягкий задний ореол свечения (под шкалой)
-        if (_glowBackdrop == null)
-        {
-            Transform existingGlow = transform.Find("LiquidGlowBackdrop");
-            GameObject glowObj = existingGlow != null
-                ? existingGlow.gameObject
-                : new GameObject("LiquidGlowBackdrop", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
-            if (existingGlow == null)
-            {
-                glowObj.transform.SetParent(transform, false);
-            }
-            glowObj.transform.SetAsFirstSibling();
-
-            _glowBackdropRt = glowObj.GetComponent<RectTransform>();
-            _glowBackdropRt.anchorMin = Vector2.zero;
-            _glowBackdropRt.anchorMax = Vector2.one;
-            _glowBackdropRt.offsetMin = new Vector2(-14f, -14f);
-            _glowBackdropRt.offsetMax = new Vector2(14f, 14f);
-
-            _glowBackdrop = glowObj.GetComponent<RawImage>();
-            _glowBackdrop.texture = GetOrCreateGlowTexture();
-            _glowBackdrop.raycastTarget = false;
-            _glowBackdrop.color = new Color(filledPurpleColor.r, filledPurpleColor.g, filledPurpleColor.b, 0f);
-        }
 
         // Основной RawImage процедурной симуляции воды
         if (_liquidRawImage == null)
@@ -185,6 +120,7 @@ public class FocusUI : MonoBehaviour
                 : new GameObject("LiquidCellCanvas", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
             if (existingRaw == null)
             {
+                if (!Application.IsPlaying(gameObject)) rawObj.hideFlags = HideFlags.DontSave;
                 rawObj.transform.SetParent(transform, false);
             }
 
@@ -203,11 +139,21 @@ public class FocusUI : MonoBehaviour
         UpdateContainerSize();
     }
 
+    private void RenderEditorPreview()
+    {
+        if (!_previewDirty && _liquidRawImage != null) return;
+        bool initialize = _sim == null;
+        EnsureLiquidVisualHierarchy();
+        if (initialize) _sim.SnapToLogicalUnits(250f, 100f);
+        _sim.StepAndRender(0f);
+        _previewDirty = false;
+    }
+
     private void SyncSimulationPalette()
     {
         if (_sim == null) return;
         _sim.PouringColor = pouringLiquidColor;
-        _sim.FilledPurpleColor = filledPurpleColor;
+        _sim.ReadyCellColor = readyCellColor;
         _sim.FrameColor = frameColor;
         _sim.EmptyChamberColor = emptyChamberColor;
     }
@@ -218,10 +164,50 @@ public class FocusUI : MonoBehaviour
         if (_rectTransform == null || _sim == null) return;
 
         float scale = Mathf.Clamp(displayPixelScale, 0.75f, 2.0f);
-        _rectTransform.sizeDelta = new Vector2(_sim.Width * scale, _sim.Height * scale);
+        bool framed = topFrame && middleFrame && bottomFrame;
+        float unit = scale * (_sim.CellPixelSize + _sim.DividerPixelSize) / 54f;
+        float header = framed ? topFrame.rect.height * unit : 0f;
+        float body = framed ? (_sim.CellCount - 1) * middleFrame.rect.height * unit : 0f;
+        Vector2 liquidSize = new Vector2(_sim.Width, _sim.Height) * scale;
+        Vector2 containerSize = framed
+            ? new Vector2(topFrame.rect.width * unit, header + body + bottomFrame.rect.height * unit)
+            : liquidSize;
+        if (_rectTransform.sizeDelta != containerSize) _rectTransform.sizeDelta = containerSize;
         if (_liquidRawImage != null)
         {
             _liquidRawImage.texture = _sim.Texture;
+            _liquidRawRt.anchorMin = _liquidRawRt.anchorMax = _liquidRawRt.pivot = new Vector2(0.5f, 1f);
+            _liquidRawRt.sizeDelta = liquidSize;
+            float cellCenter = (_sim.BorderPixelSize + _sim.CellPixelSize * 0.5f) * scale;
+            _liquidRawRt.anchoredPosition = framed ? Vector2.up * (cellCenter - header + 27f * unit) : Vector2.zero;
+
+            int pieces = framed ? _sim.CellCount + 1 : 0;
+            for (int i = 0; i < Mathf.Max(pieces, _liquidRawRt.childCount); i++)
+            {
+                if (i >= pieces)
+                {
+                    _liquidRawRt.GetChild(i).gameObject.SetActive(false);
+                    continue;
+                }
+                Image image;
+                if (i < _liquidRawRt.childCount)
+                    image = _liquidRawRt.GetChild(i).GetComponent<Image>();
+                else
+                {
+                    var piece = new GameObject("Оправа Архе", typeof(RectTransform), typeof(Image));
+                    piece.hideFlags = HideFlags.DontSave;
+                    piece.transform.SetParent(_liquidRawRt, false);
+                    image = piece.GetComponent<Image>();
+                    image.raycastTarget = false;
+                }
+                image.gameObject.SetActive(true);
+                image.sprite = i == 0 ? topFrame : i == pieces - 1 ? bottomFrame : middleFrame;
+                RectTransform rt = image.rectTransform;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
+                rt.sizeDelta = image.sprite.rect.size * unit;
+                float depth = i == 0 ? 0f : header + (i - 1) * middleFrame.rect.height * unit;
+                rt.anchoredPosition = Vector2.down * (depth + _liquidRawRt.anchoredPosition.y);
+            }
         }
     }
 
@@ -232,6 +218,7 @@ public class FocusUI : MonoBehaviour
 
         UnbindManager();
         _boundManager = mgr;
+        _boundManager.OnFocusChanged += HandleFocusChanged;
         _boundManager.OnLiquidPoured += HandleLiquidPoured;
         _boundManager.OnCellsConsumed += HandleCellsConsumed;
         _boundManager.OnMaxCellsChanged += HandleMaxCellsChanged;
@@ -249,12 +236,19 @@ public class FocusUI : MonoBehaviour
     private void UnbindManager()
     {
         if (_boundManager == null) return;
+        _boundManager.OnFocusChanged -= HandleFocusChanged;
         _boundManager.OnLiquidPoured -= HandleLiquidPoured;
         _boundManager.OnCellsConsumed -= HandleCellsConsumed;
         _boundManager.OnMaxCellsChanged -= HandleMaxCellsChanged;
         _boundManager.OnInsufficientCells -= HandleInsufficientCells;
         _boundManager.OnVisualResetSnap -= HandleVisualResetSnap;
         _boundManager = null;
+    }
+
+    private void HandleFocusChanged(float totalUnits)
+    {
+        if (_sim == null || _boundManager == null) return;
+        _sim.SyncLogicalTarget(totalUnits, _boundManager.UnitsPerCell, cellsConsumed: false);
     }
 
     private void HandleLiquidPoured(float amount)
@@ -283,7 +277,6 @@ public class FocusUI : MonoBehaviour
     {
         _sim?.TriggerInsufficientCellsFlash(requiredCells);
         _shakeTimer = 0.28f;
-        _warningGlowTimer = 0.35f;
     }
 
     private void HandleVisualResetSnap()
@@ -328,6 +321,12 @@ public class FocusUI : MonoBehaviour
 
     private void Update()
     {
+        if (!Application.IsPlaying(gameObject))
+        {
+            RenderEditorPreview();
+            return;
+        }
+
         if (_boundManager == null && FocusManager.Instance != null)
         {
             BindManager();
@@ -337,6 +336,7 @@ public class FocusUI : MonoBehaviour
             EnsureLiquidVisualHierarchy();
         }
 
+        UpdateLessonVisibility();
         float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.0005f, 0.033f);
 
         // Отслеживаем инерцию движения персонажа для реалистичного плеска воды
@@ -350,8 +350,8 @@ public class FocusUI : MonoBehaviour
             }
 
             bool aiming = _boundManager.isFocusActive;
-            int topPurpleIdx = _boundManager.FilledCells - 1;
-            _sim.SetAimReservation(aiming, topPurpleIdx, _boundManager.FocusAimRemaining01);
+            int topReadyIdx = _boundManager.FilledCells - 1;
+            _sim.SetAimReservation(aiming, topReadyIdx, _boundManager.FocusAimRemaining01);
         }
 
         SyncSimulationPalette();
@@ -363,7 +363,14 @@ public class FocusUI : MonoBehaviour
         }
 
         UpdatePunchAndShake(dt);
-        UpdateBackdropGlow(dt);
+    }
+
+    private void UpdateLessonVisibility()
+    {
+        if (!revealDuringFocusLesson || !_liquidRawImage) return;
+        bool visible = revealDuringFocusLesson.FocusHudUnlocked;
+        if (_liquidRawImage.gameObject.activeSelf != visible)
+            _liquidRawImage.gameObject.SetActive(visible);
     }
 
     private void SamplePlayerInertia(float dt)
@@ -423,61 +430,5 @@ public class FocusUI : MonoBehaviour
         }
     }
 
-    private void UpdateBackdropGlow(float dt)
-    {
-        if (_glowBackdrop == null) return;
-
-        if (_warningGlowTimer > 0f)
-        {
-            _warningGlowTimer = Mathf.Max(0f, _warningGlowTimer - dt);
-            float w = _warningGlowTimer / 0.35f;
-            _glowBackdrop.color = new Color(1f, 0.2f, 0.32f, 0.52f * w);
-            return;
-        }
-
-        int filled = _boundManager != null ? _boundManager.FilledCells : 0;
-        int maxC = _boundManager != null ? Mathf.Max(1, _boundManager.MaxCells) : 6;
-        float ratio = filled / (float)maxC;
-        float pulse = filled > 0 ? (0.88f + 0.12f * Mathf.Sin(Time.unscaledTime * 2.6f)) : 0f;
-        float targetAlpha = filled > 0 ? Mathf.Lerp(0.14f, 0.42f, ratio) * pulse : 0f;
-
-        Color targetCol = _boundManager != null && _boundManager.isFocusActive
-            ? Color.Lerp(filledPurpleColor, Color.white, 0.25f)
-            : filledPurpleColor;
-        targetCol.a = targetAlpha;
-
-        _glowBackdrop.color = Color.Lerp(_glowBackdrop.color, targetCol, dt * 8f);
-    }
-
-    private Texture2D GetOrCreateGlowTexture()
-    {
-        if (_glowTex != null) return _glowTex;
-
-        const int gw = 32;
-        const int gh = 64;
-        _glowTex = new Texture2D(gw, gh, TextureFormat.RGBA32, false)
-        {
-            filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp
-        };
-
-        for (int y = 0; y < gh; y++)
-        {
-            float ny = Mathf.Abs((y / (float)(gh - 1)) * 2f - 1f);
-            for (int x = 0; x < gw; x++)
-            {
-                float nx = Mathf.Abs((x / (float)(gw - 1)) * 2f - 1f);
-                float boxDist = Mathf.Max(0f, Mathf.Sqrt(nx * nx * 0.72f + ny * ny * 0.28f));
-                float a = Mathf.Clamp01(1f - boxDist);
-                _glowTex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
-            }
-        }
-        _glowTex.Apply();
-        return _glowTex;
-    }
-
-    /// <summary>
-    /// Удобный доступ к текущей текстуре для верификации и отладки.
-    /// </summary>
     public FocusLiquidSimulation Simulation => _sim;
 }

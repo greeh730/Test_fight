@@ -32,10 +32,8 @@ namespace Magic
         [Header("--- Анимация ---")]
         [SerializeField] private float bobAmplitude = 0.055f;
         [SerializeField] private float bobSpeed = 3.2f;
-        [SerializeField] private bool showOnlyInMagicStance = false;
 
         private PlayerMagicManager _magicManager;
-        private FencingWheel _wheel;
 
         private GameObject _rootObj;
         private GameObject _centerCardObj;
@@ -110,11 +108,6 @@ namespace Magic
                 _magicManager.OnSpellCastFailed += HandleSpellFailed;
             }
 
-            if (_wheel != null)
-            {
-                _wheel.OnStanceChanged -= HandleStanceChanged;
-                _wheel.OnStanceChanged += HandleStanceChanged;
-            }
         }
 
         private void UnsubscribeEvents()
@@ -127,10 +120,6 @@ namespace Magic
                 _magicManager.OnSpellCastFailed -= HandleSpellFailed;
             }
 
-            if (_wheel != null)
-            {
-                _wheel.OnStanceChanged -= HandleStanceChanged;
-            }
         }
 
         private void EnsureReferences()
@@ -138,18 +127,6 @@ namespace Magic
             if (_magicManager == null)
             {
                 _magicManager = GetComponent<PlayerMagicManager>() ?? GetComponentInParent<PlayerMagicManager>();
-            }
-            if (_wheel == null)
-            {
-                _wheel = GetComponentInChildren<FencingWheel>();
-                if (_wheel == null)
-                {
-#if UNITY_6000_0_OR_NEWER
-                    _wheel = FindAnyObjectByType<FencingWheel>();
-#else
-                    _wheel = FindObjectOfType<FencingWheel>();
-#endif
-                }
             }
         }
 
@@ -306,10 +283,6 @@ namespace Magic
             RefreshDisplay();
         }
 
-        private void HandleStanceChanged(StanceType stance)
-        {
-            RefreshDisplay();
-        }
 
         public void RefreshDisplay()
         {
@@ -319,8 +292,8 @@ namespace Magic
             if (_magicManager == null) return;
 
             MagicCategory activeCat = _magicManager.CurrentCategory;
-            MagicCategory prevCat = MagicCategoryUtility.Previous(activeCat);
-            MagicCategory nextCat = MagicCategoryUtility.Next(activeCat);
+            MagicCategory prevCat = _magicManager.GetAdjacentAvailableCategory(activeCat, -1);
+            MagicCategory nextCat = _magicManager.GetAdjacentAvailableCategory(activeCat, +1);
 
             bool isLocked = _magicManager.IsLockedOut;
             bool isSingleSpellLocked = _magicManager.IsRotationLocked;
@@ -483,8 +456,8 @@ namespace Magic
                 _feedbackFlashTimer = Mathf.Max(0f, _feedbackFlashTimer - Time.deltaTime * 3.2f);
                 ApplyCardVisuals(
                     _magicManager.CurrentCategory,
-                    MagicCategoryUtility.Previous(_magicManager.CurrentCategory),
-                    MagicCategoryUtility.Next(_magicManager.CurrentCategory),
+                    _magicManager.GetAdjacentAvailableCategory(_magicManager.CurrentCategory, -1),
+                    _magicManager.GetAdjacentAvailableCategory(_magicManager.CurrentCategory, +1),
                     _magicManager.IsLockedOut
                 );
             }
@@ -545,11 +518,6 @@ namespace Magic
                 return false;
             }
             if (FocusManager.Instance != null && FocusManager.Instance.isFocusActive)
-            {
-                return false;
-            }
-            bool requireMagicStance = (_magicManager == null || _magicManager.RequireMagicStance);
-            if (showOnlyInMagicStance && requireMagicStance && _wheel != null && _wheel.CurrentStance != StanceType.Magic)
             {
                 return false;
             }

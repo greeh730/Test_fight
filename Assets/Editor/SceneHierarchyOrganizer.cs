@@ -98,7 +98,7 @@ namespace Abyss.Editor
             for (int i = 0; i < canvas.transform.childCount; i++)
             {
                 var child = canvas.transform.GetChild(i).gameObject;
-                if (child.name == "DialogueUI" || child.name == "GearButton" || child.name == "SettingsPanel")
+                if (child.name == "GearButton" || child.name == "SettingsPanel")
                 {
                     int refCount = 0;
                     foreach (var c in allComps)
@@ -167,7 +167,7 @@ namespace Abyss.Editor
             var headerUI = GetOrCreateHeader(scene, "--- UI ---");
 
             // Для SampleScene: группируем старую статичную арену под Environment
-            var staticPieces = new string[] { "Land", "Wall_Left", "Wall_Right", "Arena_Platforms", "Enemy_Fighter" };
+            var staticPieces = new string[] { "Land", "Wall_Left", "Wall_Right", "Arena_Platforms", "Vova" };
             GameObject staticArena = null;
             foreach (var p in staticPieces)
             {
@@ -201,7 +201,6 @@ namespace Abyss.Editor
             // Окружение, свет, триггеры
             MoveRootToHeader(scene, "Global Light 2D", headerEnv);
             MoveRootToHeader(scene, "DeathTrigger", headerEnv);
-            MoveRootToHeader(scene, "ArenaTriggerZone", headerEnv);
             MoveRootToHeader(scene, "DummyRoomEntrancePoint", headerEnv);
             MoveRootToHeader(scene, "Door_To_DummyArena", headerEnv);
             MoveRootToHeader(scene, "Door_To_VovaArena", headerEnv);
@@ -214,8 +213,6 @@ namespace Abyss.Editor
                 "[DialogueManager]", "DialogueManager",
                 "[FocusManager]",
                 "[SoundManager]",
-                "[Roguelike_System]", "Roguelike_System",
-                "[LevelSequenceGenerator]", "LevelSequenceGenerator",
                 "[SYSTEM] PlatformNavGraph2D",
                 "[SYSTEM] NavMesh2D_Manager",
                 "[SYSTEM] ArenaDirector2D",

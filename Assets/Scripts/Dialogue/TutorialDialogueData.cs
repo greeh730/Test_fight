@@ -63,12 +63,10 @@ namespace Combat.Dialogue
                 DialogueLine.Stranger("Быть тем, чьи первые противники даже не могут ответить."),
                 DialogueLine.Stranger("Ладно, давай перейдём к чему-то более весёлому."),
                 DialogueLine.Stranger("Твоя задача — сосредоточиться на Архе."),
-                DialogueLine.Stranger("(Нажмите Ctrl, чтобы перейти в стойку Архе.)", tag: "WaitForCtrlStance")
             };
         }
 
         /// <summary>
-        /// Диалог сразу после нажатия Ctrl (перехода в Архе)
         /// </summary>
         public static List<DialogueLine> GetArcheExplanationLines()
         {
@@ -122,7 +120,7 @@ namespace Combat.Dialogue
                 DialogueLine.Vova("Владыка, я не против, но мне ещё замок помогать обставлять... Не уверен, что разумно сейчас…", vovaSprite),
                 DialogueLine.Stranger("Друг мой костяной, я говорю — ты делаешь."),
                 DialogueLine.Vova("Повинуюсь, владыка.", vovaSprite),
-                DialogueLine.Stranger("Обычным мечом Вову не одолеть. Сначала оглуши его — сбей выносливость серией ударов или парированием.", tag: "ShowFocusStanceUI"),
+                DialogueLine.Stranger("Обычным мечом Вову не одолеть. Сначала оглуши его — сбей выносливость серией ударов или парированием.", tag: "ShowFocusUI"),
                 DialogueLine.Stranger("Когда Вова оглушён: зажми [ПКМ], оттяни мышь назад (как тетиву лука), наводя белую линию на врага, и при максимальном натяжении нажми [ЛКМ]!", tag: "StartVovaFight")
             };
         }

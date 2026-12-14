@@ -12,7 +12,7 @@ namespace Combat.Sandbox
     /// <summary>
     /// Главный контроллер "Полигона веселья" (Sandbox Testing Grounds).
     /// Позволяет Петру на лету спавнить любых врагов, манекены, бочки,
-    /// включать режим бога, бесконечную стамину, замедление времени (Slow-Mo) и чистить арену.
+    /// включать режим бога, замедление времени (Slow-Mo) и чистить арену.
     /// Полностью поддерживает новый Unity Input System.
     /// </summary>
     [DisallowMultipleComponent]
@@ -33,7 +33,6 @@ namespace Combat.Sandbox
 
         [Header("--- Runtime Cheats & Flags ---")]
         [SerializeField] private bool godMode = false;
-        [SerializeField] private bool infiniteStamina = false;
         [SerializeField] private bool slowMo = false;
         [SerializeField] private float slowMoScale = 0.25f;
 
@@ -41,7 +40,6 @@ namespace Combat.Sandbox
         [SerializeField] private bool showOverlay = false;
 
         private PlayerHealth2D _playerHealth;
-        private PlayerStamina2D _playerStamina;
         private Transform _playerTransform;
         private readonly List<GameObject> _spawnedObjects = new List<GameObject>();
 
@@ -83,13 +81,12 @@ namespace Combat.Sandbox
             {
                 _playerTransform = pObj.transform;
                 _playerHealth = pObj.GetComponent<PlayerHealth2D>();
-                _playerStamina = pObj.GetComponent<PlayerStamina2D>();
             }
         }
 
         private void Update()
         {
-            if (_playerHealth == null || _playerStamina == null)
+            if (_playerHealth == null)
             {
                 FindPlayer();
             }
@@ -122,20 +119,18 @@ namespace Combat.Sandbox
                 }
             }
 
-            if (infiniteStamina && _playerStamina != null)
-            {
-                _playerStamina.RestoreState(_playerStamina.MaxStamina, false);
-            }
         }
 
         #region Actions
 
         public void SpawnFighter(CombatClass role = CombatClass.Striker)
         {
+#if UNITY_EDITOR
             if (enemyFighterPrefab == null)
             {
-                enemyFighterPrefab = Resources.Load<GameObject>("Prefabs/Enemies/Enemy_Fighter");
+                enemyFighterPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Vova.prefab");
             }
+#endif
             if (enemyFighterPrefab == null) return;
 
             Vector3 spawnPos = enemySpawnPoint != null ? enemySpawnPoint.position : new Vector3(4.5f, 1.55f, 0f);
@@ -212,16 +207,12 @@ namespace Combat.Sandbox
                 _playerHealth.ResetHealth();
                 Combat.Common.CombatFloatingText.ShowHeal(_playerHealth.transform.position);
             }
-            if (_playerStamina != null)
-            {
-                _playerStamina.RestoreState(_playerStamina.MaxStamina, false);
-            }
             if (Combat.UI.PlayerHealthBarUI.Instance != null)
             {
                 Combat.UI.PlayerHealthBarUI.Instance.RefreshDisplay(instant: true);
                 Combat.UI.PlayerHealthBarUI.Instance.TriggerHealFlash();
             }
-            Debug.Log("<color=#55FF88><b>[Полигон]</b></color> Игрок полностью исцелен и выносливость восстановлена!");
+            Debug.Log("<color=#55FF88><b>[Полигон]</b></color> Игрок полностью исцелен!");
         }
 
         public void ToggleGodMode()
@@ -235,15 +226,6 @@ namespace Combat.Sandbox
             Debug.Log($"<color=#FFD700><b>[Полигон]</b></color> Бессмертие (God Mode): {(godMode ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО")}");
         }
 
-        public void ToggleInfiniteStamina()
-        {
-            infiniteStamina = !infiniteStamina;
-            if (infiniteStamina && _playerStamina != null)
-            {
-                _playerStamina.RestoreState(_playerStamina.MaxStamina, false);
-            }
-            Debug.Log($"<color=#33CCFF><b>[Полигон]</b></color> Бесконечная стамина: {(infiniteStamina ? "ВКЛЮЧЕНА" : "ВЫКЛЮЧЕНА")}");
-        }
 
         public void ToggleSlowMo()
         {
@@ -359,10 +341,9 @@ namespace Combat.Sandbox
             GUILayout.Space(4);
 
             string godText = godMode ? "<color=#00FFAA>ВКЛ</color>" : "<color=#FF5555>ВЫКЛ</color>";
-            string stmText = infiniteStamina ? "<color=#00FFAA>ВКЛ</color>" : "<color=#FF5555>ВЫКЛ</color>";
             string sloText = slowMo ? "<color=#FFAA00>0.25x</color>" : "1.0x";
 
-            GUILayout.Label($"<b>Бессмертие:</b> {godText} | <b>Стамина:</b> {stmText}", _statusStyle);
+            GUILayout.Label($"<b>Бессмертие:</b> {godText}", _statusStyle);
             GUILayout.Label($"<b>Скорость мира:</b> {sloText} | <b>Живых врагов:</b> {_spawnedObjects.Count}", _statusStyle);
             GUILayout.Space(6);
 
@@ -380,8 +361,6 @@ namespace Combat.Sandbox
             GUI.backgroundColor = godMode ? new Color(0.2f, 0.9f, 0.4f) : Color.white;
             if (GUILayout.Button($"[F5] God Mode: {(godMode ? "ВКЛ" : "ВЫКЛ")}", _buttonStyle)) ToggleGodMode();
 
-            GUI.backgroundColor = infiniteStamina ? new Color(0.2f, 0.7f, 1f) : Color.white;
-            if (GUILayout.Button($"[ * ] Inf Stamina: {(infiniteStamina ? "ВКЛ" : "ВЫКЛ")}", _buttonStyle)) ToggleInfiniteStamina();
 
             GUI.backgroundColor = slowMo ? new Color(1f, 0.6f, 0.2f) : Color.white;
             if (GUILayout.Button($"[F6] Slow-Mo: {(slowMo ? "ВКЛ" : "ВЫКЛ")}", _buttonStyle)) ToggleSlowMo();

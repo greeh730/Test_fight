@@ -4,7 +4,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Combat;
-using Combat.Roguelike;
 
 namespace Fencing
 {
@@ -21,6 +20,7 @@ namespace Fencing
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class SwordHitbox : MonoBehaviour
     {
+        private readonly Combat.Props.BreakableTerrainTile.Strike terrainStrike = new Combat.Props.BreakableTerrainTile.Strike();
         [Header("Геометрия зон атак")]
         [Tooltip("Горизонтальный вылет удара от центра игрока")]
         [SerializeField] private float horizontalReach = 1.35f;
@@ -119,20 +119,12 @@ namespace Fencing
 
         private void Awake()
         {
-            if (boxSize.x < 1.4f)
-            {
-                boxSize = new Vector2(1.50f, 0.38f);
-            }
-
             EnsureInitialized();
         }
 
         private void OnValidate()
         {
-            if (boxSize.x < 1.4f)
-            {
-                boxSize = new Vector2(1.50f, 0.38f);
-            }
+            boxSize = Vector2.Max(boxSize, Vector2.one * 0.05f);
         }
 
         public void EnsureInitialized()
@@ -192,14 +184,12 @@ namespace Fencing
                 case AttackDirection.Right:     return new Vector2(centerX, bodyHeight);
                 case AttackDirection.DownRight: return new Vector2(centerX, legsHeight);
 
-                case AttackDirection.Down:
-                case AttackDirection.Up:
                 case AttackDirection.Center:
                 {
                     float sign = 1f;
                     var sr = Owner?.GetComponentInChildren<SpriteRenderer>();
                     if (sr != null && sr.flipX) sign = -1f;
-                    float y = (direction == AttackDirection.Up) ? headHeight : (direction == AttackDirection.Down ? legsHeight : bodyHeight);
+                    float y = bodyHeight;
                     return new Vector2(sign * centerX, y);
                 }
 
@@ -224,8 +214,6 @@ namespace Fencing
                 case AttackDirection.Right:     return new Vector2(centerX, body);
                 case AttackDirection.DownRight: return new Vector2(centerX, legs);
 
-                case AttackDirection.Down:      return new Vector2(-centerX, legs);
-                case AttackDirection.Up:        return new Vector2(-centerX, head);
                 case AttackDirection.Center:    return new Vector2(-centerX, body);
 
                 default: return Vector2.zero;
@@ -312,12 +300,10 @@ namespace Fencing
         {
             switch (direction)
             {
-                case AttackDirection.Up:
                 case AttackDirection.UpLeft:
                 case AttackDirection.UpRight:
                     return CombatZone.High;
 
-                case AttackDirection.Down:
                 case AttackDirection.DownLeft:
                 case AttackDirection.DownRight:
                     return CombatZone.Low;
@@ -408,10 +394,8 @@ namespace Fencing
             _hitReceiversInCurrentSwing.Clear();
 
             Transform ownerTransform = Owner;
-            bool hitAny = false;
             bool parriedAny = false;
-            bool hitNonParry = false;
-            bool hitAirborne = false;
+            int enemiesHit = 0;
 
             float playerStrikeDirX = GetHorizontalAttackSign(attackDir);
             float playerPosX = ownerTransform != null ? ownerTransform.position.x : transform.position.x;
@@ -454,7 +438,6 @@ namespace Fencing
                     if (overlapsX && overlapsY)
                     {
                         enemy.ParryStun();
-                        hitAny = true;
                         parriedAny = true;
 
                         // Помечаем врага как обработанного в текущем взмахе, чтобы он не получил двойной урон/отталкивание в этот же кадр
@@ -484,15 +467,14 @@ namespace Fencing
 
             // 1. Проверка попадания по любым коллайдерам целей/врагов
             Collider2D[] hits = Physics2D.OverlapBoxAll(worldCenter, size, 0f);
+            terrainStrike.Apply(gameObject.scene, worldCenter, worldCenter, size * 0.5f);
 
             CombatZone targetZone = DirectionToCombatZone(attackDir);
 
-            // Урон с учетом глобальных множителей (Roguelike upgrades и т.д.)
-            float effectiveDamage = damage;
-            if (RoguelikeUpgradeManager.Instance != null)
-            {
-                effectiveDamage *= RoguelikeUpgradeManager.Instance.PlayerDamageMultiplier;
-            }
+            var upgrades = ownerTransform.GetComponentInParent<Combat.Player.PlayerHealth2D>();
+            float damageMultiplier = upgrades ? upgrades.ShopDamageMultiplier : 1f;
+            float staggerMultiplier = upgrades ? upgrades.ShopStaggerMultiplier : 1f;
+            float effectiveDamage = damage * damageMultiplier;
 
             foreach (var hit in hits)
             {
@@ -512,6 +494,31 @@ namespace Fencing
                     attacker = ownerTransform.gameObject
                 };
 
+                var enemy = hit.GetComponentInParent<EnemyAIController2D>();
+                if (enemy != null)
+                {
+                    if (_hitReceiversInCurrentSwing.Contains(enemy) ||
+                        !enemy.TryGetSwordHitZone(hit, hitPoint, out CombatZone hitZone)) continue;
+
+                    const float baseStaggerDamage = 25f;
+                    attackConfig.damage = (hitZone switch
+                    {
+                        CombatZone.High => 35f,
+                        CombatZone.Low => 15f,
+                        _ => 25f
+                    }) * damageMultiplier;
+                    attackConfig.staggerDamage = baseStaggerDamage * (hitZone == CombatZone.Low ? 1.15f : 1f) * staggerMultiplier;
+                    attackConfig.targetedZones = hitZone;
+
+                    _hitTargetsInCurrentSwing.Add(hit);
+                    _hitReceiversInCurrentSwing.Add(enemy);
+                    enemiesHit++;
+                    OnSlashHit?.Invoke(hit, attackDir);
+                    enemy.TakeHit(attackConfig, hitZone, hitPoint, knockbackDir);
+                    TriggerPlayerHitstop();
+                    continue;
+                }
+
                 // Вариант 1: Цель имеет Hurtbox определенной зоны
                 var hurtbox = hit.GetComponent<CombatHurtbox2D>();
                 if (hurtbox != null)
@@ -524,13 +531,6 @@ namespace Fencing
                         _hitTargetsInCurrentSwing.Add(hit);
                         if (receiver != null) _hitReceiversInCurrentSwing.Add(receiver);
 
-                        hitAny = true;
-                        hitNonParry = true;
-                        if (receiver is MonoBehaviour recMb && recMb != null)
-                        {
-                            var air = recMb.GetComponent<AirJuggleReceiver2D>() ?? recMb.GetComponentInParent<AirJuggleReceiver2D>();
-                            if (air != null && air.IsAirborne) hitAirborne = true;
-                        }
                         OnSlashHit?.Invoke(hit, attackDir);
                         hurtbox.ReceiveHit(attackConfig, hitPoint, knockbackDir);
                         TriggerPlayerHitstop();
@@ -547,10 +547,6 @@ namespace Fencing
                         _hitTargetsInCurrentSwing.Add(hit);
                         _hitReceiversInCurrentSwing.Add(target);
 
-                        hitAny = true;
-                        hitNonParry = true;
-                        var air = hit.GetComponent<AirJuggleReceiver2D>() ?? hit.GetComponentInParent<AirJuggleReceiver2D>();
-                        if (air != null && air.IsAirborne) hitAirborne = true;
                         OnSlashHit?.Invoke(hit, attackDir);
                         target.TakeHit(attackConfig, targetZone, hitPoint, knockbackDir);
                         TriggerPlayerHitstop();
@@ -559,8 +555,6 @@ namespace Fencing
                     {
                         // Вариант 3: Fallback для прочих разрушаемых объектов/декораций
                         _hitTargetsInCurrentSwing.Add(hit);
-                        hitAny = true;
-                        hitNonParry = true;
                         OnSlashHit?.Invoke(hit, attackDir);
                         hit.SendMessage("TakeHit", attackConfig, SendMessageOptions.DontRequireReceiver);
                         hit.SendMessage("TakeDamage", effectiveDamage, SendMessageOptions.DontRequireReceiver);
@@ -574,14 +568,8 @@ namespace Fencing
                 {
                     FocusManager.Instance.NotifyParry();
                 }
-                if (hitNonParry)
-                {
-                    FocusManager.Instance.NotifySwordHit(hitAirborne);
-                }
-                else if (hitAny && !parriedAny)
-                {
-                    FocusManager.Instance.NotifySwordHit(false);
-                }
+                for (int i = 0; i < enemiesHit; i++)
+                    FocusManager.Instance.NotifySwordHit();
             }
         }
 

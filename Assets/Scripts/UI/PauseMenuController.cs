@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
-using Combat.Save;
+using Combat.Cutscene;
+using Combat.Settings;
 
 namespace Combat.UI
 {
@@ -13,10 +14,12 @@ namespace Combat.UI
     /// и отображает интерактивное меню с кнопками.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-100)]
     public class PauseMenuController : MonoBehaviour
     {
         public static PauseMenuController Instance { get; private set; }
         public static bool IsGamePaused => Instance != null && Instance.IsPaused;
+        public static bool SuppressPauseInput { get; set; }
 
         public static event Action<bool> OnPauseToggled;
 
@@ -34,7 +37,6 @@ namespace Combat.UI
         [SerializeField] private Button quickSaveButton;
         [SerializeField] private Button quickLoadButton;
         [SerializeField] private Button settingsButton;
-        [SerializeField] private Button mainMenuButton;
         [SerializeField] private Text feedbackText;
         [SerializeField] private CombatSettingsUI settingsUI;
 
@@ -46,6 +48,18 @@ namespace Combat.UI
         private float _previousTimeScale = 1.0f;
         private Coroutine _fadeRoutine;
         private Coroutine _feedbackRoutine;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterMenu()
+        {
+            SceneManager.sceneLoaded -= EnsureMenu;
+            SceneManager.sceneLoaded += EnsureMenu;
+        }
+
+        private static void EnsureMenu(Scene scene, LoadSceneMode mode)
+        {
+            if (!Instance) new GameObject("Pause Menu").AddComponent<PauseMenuController>();
+        }
 
         private void Awake()
         {
@@ -99,47 +113,48 @@ namespace Combat.UI
 
         private void SetupButtons()
         {
-            if (resumeButton != null)
-            {
-                resumeButton.onClick.AddListener(ResumeGame);
-            }
+            Bind(resumeButton, "Продолжить", ResumeGame);
+            Bind(quickSaveButton, "Загрузиться", ReloadScene);
+            Bind(quickLoadButton, MuteLabel, ToggleMute);
+            Bind(settingsButton, "Выйти", QuitGame);
+        }
 
-            if (quickSaveButton != null)
-            {
-                quickSaveButton.onClick.AddListener(OnQuickSaveClicked);
-            }
+        private static void Bind(Button button, string label, UnityEngine.Events.UnityAction action)
+        {
+            if (!button) return;
+            button.GetComponentInChildren<Text>(true).text = label;
+            button.onClick.AddListener(action);
+        }
 
-            if (quickLoadButton != null)
-            {
-                quickLoadButton.onClick.AddListener(OnQuickLoadClicked);
-            }
+        private static string MuteLabel => AudioListener.pause ? "Включить звук" : "Выключить звук";
 
-            if (settingsButton != null)
-            {
-                settingsButton.onClick.AddListener(OnSettingsClicked);
-            }
-
-            if (mainMenuButton != null)
-            {
-                mainMenuButton.onClick.AddListener(OnMainMenuClicked);
-            }
+        private void OnGUI()
+        {
+            if (pausePanel || !IsPaused || (settingsUI && settingsUI.IsOpen)) return;
+            float scale = Mathf.Min(Screen.width / 800f, Screen.height / 500f);
+            var previousMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width / 2f, Screen.height / 2f), Quaternion.identity, Vector3.one * scale);
+            GUILayout.BeginArea(new Rect(-155, -130, 310, 260), GUI.skin.window);
+            GUILayout.Label("Пауза");
+            if (GUILayout.Button("Продолжить", GUILayout.Height(48))) ResumeGame();
+            if (GUILayout.Button("Загрузиться", GUILayout.Height(48))) ReloadScene();
+            if (GUILayout.Button(MuteLabel, GUILayout.Height(48))) ToggleMute();
+            if (GUILayout.Button("Выйти", GUILayout.Height(48))) QuitGame();
+            GUILayout.EndArea();
+            GUI.matrix = previousMatrix;
         }
 
         private void Update()
         {
+            if (SuppressPauseInput && !IsPaused) return;
+
             if (IsPauseKeyPressed())
             {
+                if (!IsPaused && IsCutscenePlaying()) return;
                 // Если сейчас открыто меню настроек, то клавиша паузы закрывает настройки
                 if (settingsUI != null && settingsUI.IsOpen)
                 {
                     settingsUI.CloseSettings();
-                    var tut = Combat.Tutorial.TutorialManager.Instance;
-                if (tut != null && tut.CurrentPhase == Combat.Tutorial.TutorialPhase.SettingsWheelStep)
-                {
-                    ResumeGame();
-                    return;
-                }
-                SetPanelVisible(true, instant: false);
                     return;
                 }
 
@@ -200,8 +215,9 @@ namespace Combat.UI
         {
             if (IsPaused) return;
 
+            if (quickLoadButton) quickLoadButton.GetComponentInChildren<Text>(true).text = MuteLabel;
             IsPaused = true;
-            _previousTimeScale = Time.timeScale > 0.001f ? Time.timeScale : 1.0f;
+            _previousTimeScale = Time.timeScale;
             Time.timeScale = 0f;
 
             SetPanelVisible(true, instant: false);
@@ -222,7 +238,7 @@ namespace Combat.UI
             }
 
             IsPaused = false;
-            Time.timeScale = _previousTimeScale > 0.001f ? _previousTimeScale : 1.0f;
+            Time.timeScale = _previousTimeScale;
 
             SetPanelVisible(false, instant: false);
 
@@ -230,64 +246,42 @@ namespace Combat.UI
             Debug.Log($"<color=#4EE2EC>[PAUSE]</color> Игра возобновлена (Time.timeScale = {Time.timeScale}).");
         }
 
-        private void OnQuickSaveClicked()
+        private static bool IsCutscenePlaying()
         {
-            var saveMgr = CombatSaveManager.Instance ?? FindAnyObjectByType<CombatSaveManager>();
-            if (saveMgr == null)
-            {
-                var go = new GameObject("[CombatSaveManager]");
-                saveMgr = go.AddComponent<CombatSaveManager>();
-            }
-
-            if (saveMgr.SaveGame())
-            {
-                ShowFeedback("Быстрое сохранение записано!");
-            }
-            else
-            {
-                ShowFeedback("Ошибка сохранения!");
-            }
+            var intro = FindAnyObjectByType<IntroCutsceneSequencer>();
+            if (intro && intro.isActiveAndEnabled && !intro.IsFallFinished) return true;
+            var recovery = FindAnyObjectByType<IntroIvoRecovery2D>();
+            if (recovery && recovery.IsRecoveryRunning) return true;
+            foreach (var trigger in FindObjectsByType<CutsceneTrigger2D>(FindObjectsSortMode.None))
+                if (trigger.IsPlaying) return true;
+            return false;
         }
 
-        private void OnQuickLoadClicked()
+        private void ReloadScene()
         {
-            var saveMgr = CombatSaveManager.Instance ?? FindAnyObjectByType<CombatSaveManager>();
-            if (saveMgr == null || !saveMgr.HasSave())
-            {
-                ShowFeedback("Нет доступного сохранения!");
-                return;
-            }
-
-            if (saveMgr.LoadGame())
-            {
-                ShowFeedback("Игра успешно загружена!");
-            }
-            else
-            {
-                ShowFeedback("Ошибка загрузки!");
-            }
+            ResumeGame();
+            PlayerDeathScreenUI.RestartGame();
         }
 
-        private void OnSettingsClicked()
+        private void ToggleMute()
         {
-            if (settingsUI != null)
+            bool mute = !AudioListener.pause;
+            var sound = Combat.Audio.SoundManager.Instance;
+            if (sound) sound.IsMuted = mute;
+            else AudioListener.pause = mute;
+            var manager = CombatSettingsManager.Instance;
+            if (manager)
             {
-                // Временно скрываем окно паузы, пока открыты настройки
-                SetPanelVisible(false, instant: true);
-                settingsUI.OpenSettings();
+                manager.CurrentSettings.isMuted = mute;
+                manager.SaveSettings();
             }
-            else
-            {
-                ShowFeedback("Меню настроек недоступно");
-            }
+            if (quickLoadButton) quickLoadButton.GetComponentInChildren<Text>(true).text = MuteLabel;
         }
 
-        private void OnMainMenuClicked()
+        private void QuitGame()
         {
-            Time.timeScale = 1.0f;
-            IsPaused = false;
-            OnPauseToggled?.Invoke(false);
-            SceneManager.LoadScene("MainMenu");
+            ResumeGame();
+            GameExit.QuitApplication();
         }
 
         private void SetPanelVisible(bool visible, bool instant)

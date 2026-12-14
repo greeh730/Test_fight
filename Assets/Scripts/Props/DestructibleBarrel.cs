@@ -53,6 +53,9 @@ namespace Combat.Props
         private SpriteRenderer _sr;
         private Coroutine _wobbleRoutine;
 
+        public bool CanDropHealingPotion => !_isDestroyed && isActiveAndEnabled && dropPotion && dropChance > 0f;
+        public HealingPotionPickup DroppedPotion { get; private set; }
+
         public float HealAmount
         {
             get => healAmount;
@@ -136,7 +139,7 @@ namespace Combat.Props
             SpawnSplinters(spawnPos, knockbackDir);
 
             // 3. Выпадение лечебного зелья
-            if (dropPotion && (Random.value <= dropChance))
+            if (dropPotion && dropChance > 0f && Random.value <= dropChance)
             {
                 SpawnHealingPotion(spawnPos, knockbackDir);
             }
@@ -169,6 +172,7 @@ namespace Combat.Props
                 {
                     // Передаем настроенное значение лечения в зелье!
                     potion.SetHealAmount(healAmount);
+                    DroppedPotion = potion;
                 }
 
                 var rb = potionObj.GetComponent<Rigidbody2D>();

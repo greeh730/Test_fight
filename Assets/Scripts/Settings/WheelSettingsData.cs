@@ -104,8 +104,6 @@ namespace Combat.Settings
         [Tooltip("Смещение строки по Y над колесом")]
         public float runeBarOffsetY = 71.01f;       // 0 - 80
 
-        [Tooltip("Отображать строку только в стойке магии")]
-        public bool showRuneBarOnlyInMagic = true;
 
         [Header("--- Legacy / Controls Fallback ---")]
         public float gestureSensitivity = 1.0f;

@@ -48,6 +48,7 @@ namespace Combat.Props
         private bool _isSettled = false;
 
         public float HealAmount => healAmount;
+        public bool IsAvailable => !_isCollected && isActiveAndEnabled;
 
         public void SetHealAmount(float amount)
         {
@@ -195,7 +196,7 @@ namespace Combat.Props
                 enemy = target.GetComponent<EnemyAIController2D>();
             }
 
-            if (enemy != null && !enemy.IsDead)
+            if (enemy != null && !enemy.IsDead && enemy.CurrentHealth < enemy.MaxHealth)
             {
                 CollectForEnemy(enemy);
                 return true;

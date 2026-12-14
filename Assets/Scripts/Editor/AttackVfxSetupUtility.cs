@@ -19,8 +19,8 @@ namespace Combat.Editor
         private const string CatalogAssetPath = "Assets/Resources/VFX/AttackVfxCatalog.asset";
         private const string SlashPrefabPath = "Assets/Prefabs/VFX/SwordSlashVFX.prefab";
         private const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
-        private const string EnemyFighterPrefabPath = "Assets/Prefabs/Enemies/Enemy_Fighter.prefab";
-        private const string EnemyArcherPrefabPath = "Assets/Prefabs/Enemies/Enemy_Archer.prefab";
+        private const string EnemyFighterPrefabPath = "Assets/Prefabs/Enemies/Vova.prefab";
+        private const string EnemyArcherPrefabPath = "Assets/Prefabs/Enemies/Sai.prefab";
 
         [MenuItem("Tools/VFX/Configure Attack & Focus VFX")]
         public static void ConfigureAll()

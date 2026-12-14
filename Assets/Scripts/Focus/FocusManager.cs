@@ -1,4 +1,4 @@
-﻿// Assets/Scripts/FocusManager.cs
+// Assets/Scripts/FocusManager.cs
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,6 +12,7 @@ using UnityEngine;
 /// </summary>
 public class FocusManager : MonoBehaviour
 {
+    private readonly Combat.Props.BreakableTerrainTile.Strike terrainStrike = new Combat.Props.BreakableTerrainTile.Strike();
     private static FocusManager instance;
 
     public static FocusManager Instance
@@ -39,7 +40,7 @@ public class FocusManager : MonoBehaviour
     [Header("Параметры ячеек и жидкости (Единый ресурс)")]
     [Tooltip("Количество ячеек в вертикальной шкале (можно менять динамически во время игры)")]
     [Range(1, FocusLiquidSimulation.MaxSupportedCells)]
-    public int maxCells = 6;
+    public int maxCells = 1;
 
     [Tooltip("Количество единиц жидкости для заполнения одной ячейки (100 = 1 ячейка)")]
     [Min(10f)]
@@ -47,7 +48,7 @@ public class FocusManager : MonoBehaviour
 
     [Tooltip("Начальное количество полных фиолетовых ячеек при старте")]
     [Range(0, FocusLiquidSimulation.MaxSupportedCells)]
-    public int startingFilledCells = 2;
+    public int startingFilledCells = 1;
 
     [Tooltip("Сколько полных фиолетовых ячеек тратится на удар в режиме фокуса")]
     [Min(1)]
@@ -70,6 +71,7 @@ public class FocusManager : MonoBehaviour
     [Tooltip("Активен ли режим фокуса в данный момент")]
     public bool isFocusActive = false;
     public bool IsFocusActive => isFocusActive;
+    public Combat.EnemyAIController2D LessonTarget { get; set; }
 
     [Header("Параметры состояния фокуса")]
     [Tooltip("Замедление времени в режиме фокуса (0.1–0.3)")]
@@ -85,30 +87,28 @@ public class FocusManager : MonoBehaviour
     [Tooltip("Устаревшая скорость утечки фокуса (не используется в дискретной системе ячеек)")]
     public float focusDrainRate = 0f;
 
-    [Header("Награды жидкостью за крутые действия")]
-    [Tooltip("Жидкость при убийстве врага")]
-    public float focusGainOnKill = 60f;
+    [Header("Эффект убийства из фокуса")]
+    [Tooltip("Длительность скрин-шейка при убийстве врага из фокуса (сек).")]
+    [Min(0f)]
+    public float focusKillShakeDuration = 1.0f;
 
-    [Tooltip("Жидкость при успешном парировании или отражении стрелы")]
-    public float focusGainOnParry = 45f;
+    [Tooltip("Сила небольшого скрин-шейка при убийстве из фокуса.")]
+    [Min(0f)]
+    public float focusKillShakeIntensity = 0.16f;
 
-    [Tooltip("Жидкость при уклонении от атаки (рывок / отскок в тайминг или зону удара)")]
-    public float focusGainOnDodge = 35f;
+    [Tooltip("Длительность остановки времени при убийстве врага из фокуса (сек).")]
+    [Min(0f)]
+    public float focusKillTimeStopDuration = 0.5f;
 
-    [Tooltip("Жидкость при сбитии стамины (оглушении) врага")]
-    public float focusGainOnStaminaBreak = 30f;
+    private Coroutine _killTimeStopRoutine;
+    private bool _isKillTimeStopActive;
 
-    [Tooltip("Жидкость при успешном ударе мечом")]
-    public float focusGainOnHit = 15f;
-
-    [Tooltip("Жидкость при ударе по подброшенному в воздух врагу (Air Juggle)")]
-    public float focusGainOnAirJuggleHit = 22f;
-
-    [Tooltip("Жидкость при разрушении тренировочного манекена")]
-    public float focusGainOnDummyBreak = 50f;
-
-    [Tooltip("Дополнительный бонус жидкости при смертельном ударе фокуса в слабую точку")]
-    public float lethalWeakPointBonusLiquid = 25f;
+    // Состояние постепенного прорубающего свипа хитбокса вдоль линии удара
+    private float _strikePrevProgress;
+    private bool _strikeHitAny;
+    private bool _strikeKilledAny;
+    private readonly HashSet<WeakPoint> _strikeHitWeakPoints = new HashSet<WeakPoint>();
+    private readonly HashSet<GameObject> _strikeHitTargets = new HashSet<GameObject>();
 
     [Header("UI Виньетка")]
     [Tooltip("CanvasGroup полноэкранной виньетки")]
@@ -149,6 +149,7 @@ public class FocusManager : MonoBehaviour
     private Vector3 lockedStrikeOrigin;       // точка старта удара (край игрока)
     private bool strikeExecuting = false;
     private float strikeTimer = 0f;
+    private float activeStrikeDuration;
 
     [Tooltip("Длительность анимации удара в секундах реального времени")]
     public float strikeDuration = 0.2f;       // длительность анимации удара
@@ -171,9 +172,6 @@ public class FocusManager : MonoBehaviour
     [Header("Ссылка на контроллер игрока")]
     [SerializeField] private Combat.Player.PlayerFocusController playerFocusController;
 
-    [Header("Стойки и блокировки")]
-    [Tooltip("Ссылка на колесо фехтования для отслеживания текущей боевой стойки")]
-    [SerializeField] private FencingWheel fencingWheel;
 
     private Collider2D playerCollider;
     private float focusActiveTimer = 0f;
@@ -185,29 +183,6 @@ public class FocusManager : MonoBehaviour
     public Collider2D PlayerCollider => playerCollider;
     public CircleCharge ActiveCircleCharge => activeCircleCharge;
     public StrikeTrajectory ActiveStrikeTrajectory => activeStrikeTrajectory;
-    public FencingWheel FencingWheelReference { get => fencingWheel; set => fencingWheel = value; }
-
-    /// <summary>
-    /// Проверяет, активна ли стойка магии (в стойке магии вход в режим фокуса на ПКМ запрещен).
-    /// </summary>
-    public bool IsMagicStanceActive()
-    {
-        if (fencingWheel == null)
-        {
-#if UNITY_6000_0_OR_NEWER
-            fencingWheel = FindAnyObjectByType<FencingWheel>();
-#else
-            fencingWheel = FindObjectOfType<FencingWheel>();
-#endif
-        }
-
-        if (fencingWheel != null)
-        {
-            return fencingWheel.CurrentStance == StanceType.Magic;
-        }
-
-        return false;
-    }
 
     /// <summary>
     /// Событие изменения шкалы фокуса для UI и других систем.
@@ -235,7 +210,6 @@ public class FocusManager : MonoBehaviour
     private float _aimStamina = 3.5f;
     private float _lastParryRewardTime = -10f;
     private float _lastDodgeRewardTime = -10f;
-    private float _lastStaminaBreakRewardTime = -10f;
     private float _lastInsufficientNotifyTime = -10f;
 
     private void RecalculateBounds()
@@ -250,12 +224,14 @@ public class FocusManager : MonoBehaviour
 
     public bool HasCells(int requiredCells)
     {
+        if (LessonTarget) return true;
         if (requiredCells <= 0) return true;
         return FilledCells >= requiredCells;
     }
 
     public bool TryConsumeCells(int count)
     {
+        if (LessonTarget) return true;
         if (count <= 0) return true;
         RecalculateBounds();
 
@@ -287,6 +263,12 @@ public class FocusManager : MonoBehaviour
             string msg = req == 1 ? "Нужна 1 ячейка!" : $"Нужно ячеек: {req}!";
             Combat.Common.CombatFloatingText.Spawn(pos, msg, new Color(0.82f, 0.38f, 1f, 1f), 0.95f);
         }
+    }
+
+    public void CompleteFocusLesson()
+    {
+        SetMaxCells(Combat.Props.ArcheCellPickup.UnlockedCapacity);
+        RestoreFocusToFull();
     }
 
     public void SetMaxCells(int newMaxCells, bool preserveLiquid = true)
@@ -340,20 +322,12 @@ public class FocusManager : MonoBehaviour
         playerFocusController = config;
 
         int prevMaxCells = maxCells;
-        maxCells = Mathf.Clamp(config.MaxCells, 1, FocusLiquidSimulation.MaxSupportedCells);
+        maxCells = LessonTarget != null ? 1 : Combat.Props.ArcheCellPickup.UnlockedCapacity;
         unitsPerCell = Mathf.Max(10f, config.UnitsPerCell);
         startingFilledCells = Mathf.Clamp(config.StartingFilledCells, 0, maxCells);
         focusStrikeCellCost = Mathf.Clamp(config.FocusStrikeCellCost, 1, maxCells);
         maxFocusAimDuration = Mathf.Max(0.5f, config.MaxFocusAimDuration);
 
-        focusGainOnKill = config.FocusGainOnKill;
-        focusGainOnParry = config.FocusGainOnParry;
-        focusGainOnDodge = config.FocusGainOnDodge;
-        focusGainOnStaminaBreak = config.FocusGainOnStaminaBreak;
-        focusGainOnHit = config.FocusGainOnHit;
-        focusGainOnAirJuggleHit = config.FocusGainOnAirJuggleHit;
-        focusGainOnDummyBreak = config.FocusGainOnDummyBreak;
-        lethalWeakPointBonusLiquid = config.LethalWeakPointBonusLiquid;
 
         focusDrainRate = config.FocusDrainRate;
         timeScaleInFocus = config.TimeScaleInFocus;
@@ -414,6 +388,7 @@ public class FocusManager : MonoBehaviour
         }
 
         instance = this;
+        maxCells = Combat.Props.ArcheCellPickup.UnlockedCapacity;
         RecalculateBounds();
         focusPercent = Mathf.Clamp(startingFilledCells * UnitsPerCell, 0f, maxFocus);
         _aimStamina = maxFocusAimDuration;
@@ -423,72 +398,31 @@ public class FocusManager : MonoBehaviour
         EnsurePlayerCollider();
     }
 
-    private void OnEnable()
-    {
-        Combat.EnemyAIController2D.OnAnyEnemyDied -= HandleAnyEnemyDied;
-        Combat.EnemyAIController2D.OnAnyEnemyDied += HandleAnyEnemyDied;
-        Combat.CombatDummy2D.OnAnyDummyBroken -= HandleAnyDummyBroken;
-        Combat.CombatDummy2D.OnAnyDummyBroken += HandleAnyDummyBroken;
-    }
-
     private void Start()
     {
         EnsurePlayerConfig();
         EnsurePlayerCollider();
     }
 
-    private void HandleAnyEnemyDied(Combat.EnemyAIController2D enemy)
-    {
-        if (focusGainOnKill > 0f)
-        {
-            AddFocus(focusGainOnKill);
-        }
-    }
-
-    private void HandleAnyDummyBroken(Combat.CombatDummy2D dummy)
-    {
-        if (focusGainOnDummyBreak > 0f)
-        {
-            AddFocus(focusGainOnDummyBreak);
-        }
-    }
-
     public void NotifyParry()
     {
-        if (focusGainOnParry <= 0f) return;
         if (Time.unscaledTime - _lastParryRewardTime < 0.12f) return;
         _lastParryRewardTime = Time.unscaledTime;
-        AddFocus(focusGainOnParry);
+        AddFocus(0.5f * UnitsPerCell);
     }
 
     public void NotifyDodge(Vector3? worldPos = null)
     {
-        if (focusGainOnDodge <= 0f) return;
         if (Time.unscaledTime - _lastDodgeRewardTime < 0.55f) return;
         _lastDodgeRewardTime = Time.unscaledTime;
-
-        AddFocus(focusGainOnDodge);
 
         Vector3 spawnPos = worldPos ?? (GetPlayer() != null ? GetPlayer().position : transform.position);
         Combat.Common.CombatFloatingText.Spawn(spawnPos + Vector3.up * 1.35f, "УКЛОНЕНИЕ!", new Color(0.79f, 1f, 0f, 1f), 0.78f);
     }
 
-    public void NotifyStaminaBreak()
-    {
-        if (focusGainOnStaminaBreak <= 0f) return;
-        if (Time.unscaledTime - _lastStaminaBreakRewardTime < 0.12f) return;
-        _lastStaminaBreakRewardTime = Time.unscaledTime;
-        AddFocus(focusGainOnStaminaBreak);
-    }
+    public void NotifySwordHit() => AddFocus(0.2f * UnitsPerCell);
 
-    public void NotifySwordHit(bool isAirJuggle = false)
-    {
-        float amount = isAirJuggle ? focusGainOnAirJuggleHit : focusGainOnHit;
-        if (amount > 0f)
-        {
-            AddFocus(amount);
-        }
-    }
+    private void RewardFocusKill(bool wasStunned) => AddFocus((wasStunned ? 1f : 0.75f) * UnitsPerCell);
 
     private void OnValidate()
     {
@@ -509,9 +443,10 @@ public class FocusManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (isFocusActive)
+        if (isFocusActive || _isKillTimeStopActive)
         {
             // Восстановление нормального течения времени при уничтожении
+            _isKillTimeStopActive = false;
             Time.timeScale = 1f;
             Time.fixedDeltaTime = 0.02f;
         }
@@ -526,8 +461,6 @@ public class FocusManager : MonoBehaviour
 
     private void OnDisable()
     {
-        Combat.EnemyAIController2D.OnAnyEnemyDied -= HandleAnyEnemyDied;
-        Combat.CombatDummy2D.OnAnyDummyBroken -= HandleAnyDummyBroken;
 
         if (isFocusActive)
         {
@@ -751,9 +684,11 @@ public class FocusManager : MonoBehaviour
 
     private void Update()
     {
-#if UNITY_EDITOR
-        HandleDebugHotkeys();
-#endif
+        const float secondsPerCell = 20f;
+        if (focusPercent < maxFocus && Time.deltaTime > 0f && !Magic.SoulLinkSpell.IsSelectingTargets)
+        {
+            SetFocus(focusPercent + UnitsPerCell * Time.deltaTime / secondsPerCell, instantVisual: false);
+        }
 
         // Восстанавливаем внутренний буфер времени прицеливания, когда игрок не в фокусе
         if (!isFocusActive)
@@ -768,15 +703,6 @@ public class FocusManager : MonoBehaviour
             return;
         }
 
-        // Если активна стойка магии — вход в фокус и взаимодействие с ПКМ запрещены
-        if (IsMagicStanceActive())
-        {
-            if (isFocusActive)
-            {
-                ExitFocus();
-            }
-            return;
-        }
 
         // Кейс 7: Ввод блокируется, если Time.timeScale был изменён извне (например, другим эффектом)
         if (!isFocusActive)
@@ -883,38 +809,6 @@ public class FocusManager : MonoBehaviour
             }
         }
     }
-
-#if UNITY_EDITOR
-    private void HandleDebugHotkeys()
-    {
-        bool fPressed = false;
-        bool leftBracket = false;
-        bool rightBracket = false;
-
-#if ENABLE_INPUT_SYSTEM
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        if (kb != null)
-        {
-            if (kb.fKey.wasPressedThisFrame) fPressed = true;
-            if (kb.leftBracketKey.wasPressedThisFrame) leftBracket = true;
-            if (kb.rightBracketKey.wasPressedThisFrame) rightBracket = true;
-        }
-#endif
-#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
-        try
-        {
-            if (Input.GetKeyDown(KeyCode.F)) fPressed = true;
-            if (Input.GetKeyDown(KeyCode.LeftBracket)) leftBracket = true;
-            if (Input.GetKeyDown(KeyCode.RightBracket)) rightBracket = true;
-        }
-        catch { }
-#endif
-
-        if (fPressed) AddFocus(UnitsPerCell);
-        if (leftBracket) SetMaxCells(MaxCells - 1);
-        if (rightBracket) SetMaxCells(MaxCells + 1);
-    }
-#endif
 
     /// <summary>
     /// Проверяет, находится ли курсор мыши над коллайдером игрока или в зоне наведения.
@@ -1053,13 +947,12 @@ public class FocusManager : MonoBehaviour
     private bool CanEnterFocusIgnoreResource()
     {
         if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return false;
-        if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanUseFocus) return false;
+        if (!LessonTarget && Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanUseFocus) return false;
 
-        if (IsMagicStanceActive()) return false;
         if (Magic.EtherealSpell.IsPlayerEthereal) return false;
         if (Magic.SoulLinkSpell.IsSelectingTargets) return false;
 
-        if (Magic.PlayerMagicManager.ActiveInstance != null &&
+        if (!LessonTarget && Magic.PlayerMagicManager.ActiveInstance != null &&
             Magic.PlayerMagicManager.ActiveInstance.ShouldBlockFocusRMB()) return false;
 
         if (!Mathf.Approximately(Time.timeScale, 1.0f)) return false;
@@ -1163,6 +1056,30 @@ public class FocusManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Вычисляет стартовую точку удара на краю хитбокса Иво в направлении удара.
+    /// </summary>
+    public static Vector3 ComputePlayerHitboxEdgeOrigin(GameObject player, Vector2 dir)
+    {
+        Vector2 safeDir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right;
+        if (player == null) return Vector3.zero;
+
+        Vector2 center = player.transform.position;
+        float offset = 0.4f;
+
+        var col = player.GetComponent<Collider2D>();
+        if (col != null)
+        {
+            Bounds b = col.bounds;
+            center = b.center;
+            Vector2 absDir = new Vector2(Mathf.Abs(safeDir.x), Mathf.Abs(safeDir.y));
+            offset = Mathf.Max(0.25f, Vector2.Dot(b.extents, absDir));
+        }
+
+        Vector2 origin = center + safeDir * offset;
+        return new Vector3(origin.x, origin.y, -1f);
+    }
+
+    /// <summary>
     /// Запуск выполнения удара вдоль белой линии траектории.
     /// </summary>
     private void ExecuteStrike(Vector2 dir)
@@ -1172,12 +1089,20 @@ public class FocusManager : MonoBehaviour
 
         strikeExecuting = true;
         strikeTimer = 0f;
+        _strikePrevProgress = 0f;
+        _strikeHitAny = false;
+        _strikeKilledAny = false;
+        _strikeHitWeakPoints.Clear();
+        _strikeHitTargets.Clear();
+
         lockedStrikeDir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right;
 
         var player = GetPlayer();
-        Vector3 playerPos = player != null ? player.transform.position : transform.position;
-        lockedStrikeOrigin = playerPos + (Vector3)(lockedStrikeDir * 0.4f);
-        lockedStrikeOrigin.z = -1f;
+        var upgrades = player ? player.GetComponent<Combat.Player.PlayerHealth2D>() : null;
+        activeStrikeDuration = Mathf.Max(0.01f, strikeDuration / (upgrades ? upgrades.ShopAttackSpeedMultiplier : 1f));
+        lockedStrikeOrigin = player != null
+            ? ComputePlayerHitboxEdgeOrigin(player.gameObject, lockedStrikeDir)
+            : new Vector3(transform.position.x + lockedStrikeDir.x * 0.4f, transform.position.y + lockedStrikeDir.y * 0.4f, -1f);
 
         // Скрываем круг замаха на время исполнения удара
         if (activeCircleCharge != null)
@@ -1196,7 +1121,7 @@ public class FocusManager : MonoBehaviour
             lockedStrikeDir,
             strikeRange,
             strikeWidth,
-            strikeDuration,
+            activeStrikeDuration,
             focusStrikeVfxFrames
         );
 
@@ -1204,136 +1129,224 @@ public class FocusManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Покадровое обновление анимации разреза по линии за время strikeDuration.
+    /// Покадровое обновление анимации разреза и постепенного появления хитбокса от Иво вдоль линии удара.
     /// </summary>
     private void UpdateStrikeExecution()
     {
         strikeTimer += Time.unscaledDeltaTime;
-        float progress = Mathf.Clamp01(strikeTimer / Mathf.Max(0.01f, strikeDuration));
+        float progress = Mathf.Clamp01(strikeTimer / activeStrikeDuration);
 
         if (activeStrikeTrajectory != null)
         {
             activeStrikeTrajectory.UpdateStrikeProgress(lockedStrikeOrigin, lockedStrikeDir, strikeRange, progress);
         }
 
-        if (strikeTimer >= strikeDuration)
+        SweepStrikeSegment(_strikePrevProgress, progress);
+        _strikePrevProgress = progress;
+
+        if (strikeTimer >= activeStrikeDuration)
         {
-            PerformStrikeHitCheck();
+            FinishStrikeExecution();
         }
     }
 
     /// <summary>
-    /// Проверка пересечения отрезка удара со слабыми точками и телами врагов.
+    /// Постепенно проверяет участок линии удара от prevProgress до currProgress,
+    /// прорубая все слабые точки и врагов по мере продвижения удара.
     /// </summary>
-    private void PerformStrikeHitCheck()
+    private void SweepStrikeSegment(float prevProgress, float currProgress)
     {
-        strikeExecuting = false;
+        float startP = Mathf.Max(0f, prevProgress - 0.02f);
+        float endP = Mathf.Clamp01(currProgress);
 
-        Vector2 segStart = (Vector2)lockedStrikeOrigin;
-        Vector2 segEnd = segStart + lockedStrikeDir * strikeRange;
+        Vector2 segStart = (Vector2)lockedStrikeOrigin + lockedStrikeDir * (strikeRange * startP);
+        Vector2 segEnd = (Vector2)lockedStrikeOrigin + lockedStrikeDir * (strikeRange * endP);
 
-        WeakPoint bestHit = null;
-        bool hitAnyLethal = false;
-
+        // 1. Слабые точки на текущем участке разреза
         for (int i = 0; i < WeakPoint.ActiveWeakPoints.Count; i++)
         {
             var wp = WeakPoint.ActiveWeakPoints[i];
-            if (wp == null || !wp.gameObject.activeInHierarchy) continue;
+            if (wp == null || !wp.gameObject.activeInHierarchy || _strikeHitWeakPoints.Contains(wp)) continue;
 
             float r = wp.HitRadiusWorld;
             float dist = DistancePointToSegment(wp.transform.position, segStart, segEnd);
-
             if (dist <= r + (strikeWidth * 0.5f))
             {
-                if (wp.isLethal)
+                _strikeHitWeakPoints.Add(wp);
+                _strikeHitAny = true;
+
+                GameObject ownerObj = ResolveWeakPointOwner(wp);
+                if (ownerObj != null)
                 {
-                    bestHit = wp;
-                    hitAnyLethal = true;
-                    break; // Красная летальная точка имеет наивысший приоритет
+                    _strikeHitTargets.Add(ownerObj);
                 }
-                else if (bestHit == null)
+
+                ApplyWeakPointImpact(wp, wp.isLethal, ownerObj, out bool killedThisTarget);
+                if (killedThisTarget)
                 {
-                    bestHit = wp;
+                    _strikeKilledAny = true;
                 }
             }
         }
+
+        // 2. Враги и разрушаемые объекты на текущем участке разреза
+        Vector2 delta = segEnd - segStart;
+        float distSeg = delta.magnitude;
+        Vector2 castDir = distSeg > 0.0001f ? delta / distSeg : lockedStrikeDir;
+
+        RaycastHit2D[] hits = Physics2D.CircleCastAll(segStart, strikeWidth * 0.5f, castDir, distSeg);
+        var strikePlayer = GetPlayer();
+        if (strikePlayer != null)
+            _strikeHitAny |= terrainStrike.Apply(strikePlayer.gameObject.scene, segStart, segEnd, Vector2.one * (strikeWidth * 0.5f));
+        for (int i = 0; i < hits.Length; i++)
+        {
+            TryHitColliderFromSweep(hits[i].collider, hits[i].point);
+        }
+
+        Collider2D[] endOverlaps = Physics2D.OverlapCircleAll(segEnd, strikeWidth * 0.5f);
+        for (int i = 0; i < endOverlaps.Length; i++)
+        {
+            TryHitColliderFromSweep(endOverlaps[i], segEnd);
+        }
+    }
+
+    private void TryHitColliderFromSweep(Collider2D hitCol, Vector2 hitPoint)
+    {
+        if (hitCol == null) return;
+
+        var barrel = hitCol.GetComponentInParent<Combat.Props.DestructibleBarrel>();
+        if (barrel)
+        {
+            if (_strikeHitTargets.Add(barrel.gameObject))
+            {
+                var playerHealth = GetPlayer()?.GetComponent<Combat.Player.PlayerHealth2D>();
+                float strikeDamage = normalStrikeDamage * (playerHealth ? playerHealth.ShopFocusDamageMultiplier : 1f);
+                var cut = new Combat.AttackConfig { damage = strikeDamage };
+                barrel.TakeHit(cut, Combat.CombatZone.Mid, hitPoint, lockedStrikeDir);
+                _strikeHitAny = true;
+            }
+            return;
+        }
+
+        if (!IsValidStrikeEnemyCollider(hitCol)) return;
+
+        GameObject owner = ResolveEnemyRoot(hitCol);
+        if (owner == null || _strikeHitTargets.Contains(owner)) return;
+
+        _strikeHitTargets.Add(owner);
+        _strikeHitAny = true;
+
+        if (LessonTarget && owner.GetComponentInParent<Combat.EnemyAIController2D>() == LessonTarget &&
+            LessonTarget.TryFinishCutsceneStun(lockedStrikeDir))
+        {
+            _strikeKilledAny = true;
+            return;
+        }
+
+        var vovaTarget = owner.GetComponent<Combat.Tutorial.TutorialVovaController>() ?? owner.GetComponentInParent<Combat.Tutorial.TutorialVovaController>();
+        if (vovaTarget != null)
+        {
+            if (activeFocusStrikeVfx != null)
+            {
+                activeFocusStrikeVfx.SetImpactTint(new Color(1f, 0.28f, 0.25f, 1f));
+            }
+            bool wasDefeated = vovaTarget.IsDefeated;
+            bool stunnedBeforeFinisher = vovaTarget.IsStunned;
+            vovaTarget.ExecuteFocusFinisher();
+            if (!wasDefeated && vovaTarget.IsDefeated) RewardFocusKill(stunnedBeforeFinisher);
+            _strikeKilledAny = true;
+            return;
+        }
+
+        if (activeFocusStrikeVfx != null)
+        {
+            activeFocusStrikeVfx.SetImpactTint(new Color(0.75f, 0.96f, 1f, 1f));
+        }
+
+        var entity = owner.GetComponent<Combat.Common.ICombatEntity2D>() ?? owner.GetComponentInParent<Combat.Common.ICombatEntity2D>();
+        bool wasAlive = entity != null && !entity.IsDead;
+        var enemy = ((Component)entity)?.GetComponentInParent<Combat.EnemyAIController2D>();
+        bool wasStunned = enemy != null && enemy.IsStunned;
+
+        var upgrades = GetPlayer().GetComponent<Combat.Player.PlayerHealth2D>();
+        float damage = normalStrikeDamage * (upgrades ? upgrades.ShopFocusDamageMultiplier : 1f);
+        owner.SendMessage("TakeDamage", damage, SendMessageOptions.DontRequireReceiver);
+        var target = owner.GetComponent<Combat.IHurtboxTarget2D>() ?? owner.GetComponentInParent<Combat.IHurtboxTarget2D>();
+        if (target != null)
+        {
+            Combat.AttackConfig bodyAttack = new Combat.AttackConfig
+            {
+                attackName = "Фокусный выпад",
+                damage = damage,
+                staggerDamage = normalStrikeDamage * (upgrades ? upgrades.ShopStaggerMultiplier : 1f),
+                targetedZones = Combat.CombatZone.Mid,
+                knockbackForce = new Vector2(5f, 1.5f),
+                attacker = gameObject
+            };
+            Vector2 impactPos = hitPoint != Vector2.zero ? hitPoint : (Vector2)owner.transform.position;
+            target.TakeHit(bodyAttack, Combat.CombatZone.Mid, impactPos, lockedStrikeDir);
+        }
+
+        if (wasAlive && entity != null && entity.IsDead)
+        {
+            if (enemy != null) RewardFocusKill(wasStunned);
+            _strikeKilledAny = true;
+        }
+    }
+
+    private void FinishStrikeExecution()
+    {
+        strikeExecuting = false;
 
         if (activeStrikeTrajectory != null)
         {
             activeStrikeTrajectory.PlayResolutionFlash(0.12f, destroyAfter: true);
         }
 
-        if (bestHit != null)
+        if (!_strikeHitAny)
         {
-            ResolveHit(bestHit, hitAnyLethal);
+            ResolveMiss();
+            return;
         }
-        else
+
+        if (_strikeKilledAny)
         {
-            // Проверяем прямое пересечение коллайдера врага линией удара с учетом ширины strikeWidth
-            Collider2D hitEnemy = CheckEnemyColliderIntersect(segStart, segEnd);
-            if (hitEnemy != null)
-            {
-                var vovaTarget = hitEnemy.GetComponent<Combat.Tutorial.TutorialVovaController>() ?? hitEnemy.GetComponentInParent<Combat.Tutorial.TutorialVovaController>();
-                if (vovaTarget != null)
-                {
-                    if (activeFocusStrikeVfx != null)
-                    {
-                        activeFocusStrikeVfx.SetImpactTint(new Color(1f, 0.28f, 0.25f, 1f));
-                    }
-                    vovaTarget.ExecuteFocusFinisher();
-                    ApplyKillBuffs();
-                    ExitFocus();
-                    return;
-                }
-
-                if (activeFocusStrikeVfx != null)
-                {
-                    activeFocusStrikeVfx.SetImpactTint(new Color(0.75f, 0.96f, 1f, 1f));
-                }
-
-                hitEnemy.SendMessage("TakeDamage", normalStrikeDamage, SendMessageOptions.DontRequireReceiver);
-                var target = hitEnemy.GetComponent<Combat.IHurtboxTarget2D>() ?? hitEnemy.GetComponentInParent<Combat.IHurtboxTarget2D>();
-                if (target != null)
-                {
-                    Combat.AttackConfig bodyAttack = new Combat.AttackConfig
-                    {
-                        attackName = "Фокусный выпад",
-                        damage = normalStrikeDamage,
-                        targetedZones = Combat.CombatZone.Mid,
-                        knockbackForce = new Vector2(5f, 1.5f),
-                        attacker = gameObject
-                    };
-                    target.TakeHit(bodyAttack, Combat.CombatZone.Mid, hitEnemy.transform.position, lockedStrikeDir);
-                }
-
-                if (!continueFocusAfterHit)
-                {
-                    ExitFocus();
-                }
-            }
-            else
-            {
-                ResolveMiss();
-            }
+            ApplyKillBuffs();
+            ExitFocus();
+            TriggerFocusKillImpact();
+        }
+        else if (!continueFocusAfterHit)
+        {
+            ExitFocus();
         }
     }
 
-    private Collider2D CheckEnemyColliderIntersect(Vector2 start, Vector2 end)
+    private static bool IsValidStrikeEnemyCollider(Collider2D col)
     {
-        Vector2 dir = end - start;
-        float dist = dir.magnitude;
-        if (dist > 0.001f) dir /= dist;
+        if (col == null) return false;
+        return col.CompareTag("Enemy") ||
+               col.gameObject.layer == LayerMask.NameToLayer("Enemy") ||
+               col.GetComponentInParent<Combat.EnemyAIController2D>() != null ||
+               col.GetComponentInParent<Combat.CombatDummy2D>() != null ||
+               col.GetComponentInParent<Combat.Tutorial.TutorialVovaController>() != null;
+    }
 
-        RaycastHit2D[] hits = Physics2D.CircleCastAll(start, strikeWidth * 0.5f, dir, dist);
-        foreach (var h in hits)
-        {
-            if (h.collider == null) continue;
-            if (h.collider.CompareTag("Enemy") || h.collider.gameObject.layer == LayerMask.NameToLayer("Enemy") || h.collider.GetComponentInParent<Combat.CombatDummy2D>() != null || h.collider.GetComponentInParent<Combat.Tutorial.TutorialVovaController>() != null)
-            {
-                return h.collider;
-            }
-        }
-        return null;
+    private static GameObject ResolveEnemyRoot(Collider2D col)
+    {
+        if (col == null) return null;
+        var entity = col.GetComponentInParent<Combat.Common.ICombatEntity2D>();
+        if (entity != null) return entity.gameObject;
+        var vova = col.GetComponentInParent<Combat.Tutorial.TutorialVovaController>();
+        if (vova != null) return vova.gameObject;
+        return col.gameObject;
+    }
+
+    private static GameObject ResolveWeakPointOwner(WeakPoint point)
+    {
+        if (point == null) return null;
+        if (point.ownerEnemy != null) return point.ownerEnemy;
+        Collider2D col = Physics2D.OverlapCircle(point.transform.position, 1.5f);
+        return col != null ? ResolveEnemyRoot(col) : null;
     }
 
     /// <summary>
@@ -1365,24 +1378,56 @@ public class FocusManager : MonoBehaviour
     {
         if (point == null) return;
 
-        GameObject enemyObj = point.ownerEnemy;
-        if (enemyObj == null)
-        {
-            Collider2D col = Physics2D.OverlapCircle(point.transform.position, 1.5f);
-            if (col != null) enemyObj = col.gameObject;
-        }
+        GameObject enemyObj = ResolveWeakPointOwner(point);
+        ApplyWeakPointImpact(point, isLethal, enemyObj, out bool killedEnemy);
 
-        var tutorialVova = (enemyObj != null) ? (enemyObj.GetComponent<Combat.Tutorial.TutorialVovaController>() ?? enemyObj.GetComponentInParent<Combat.Tutorial.TutorialVovaController>()) : null;
-        if (tutorialVova != null)
+        if (killedEnemy)
         {
-            tutorialVova.ExecuteFocusFinisher();
             ApplyKillBuffs();
             ExitFocus();
+            TriggerFocusKillImpact();
+        }
+        else if (!continueFocusAfterHit || isLethal)
+        {
+            ExitFocus();
+        }
+    }
+
+    private void ApplyWeakPointImpact(WeakPoint point, bool isLethal, GameObject enemyObj, out bool killedEnemy)
+    {
+        killedEnemy = false;
+
+        var tutorialVova = enemyObj != null
+            ? (enemyObj.GetComponent<Combat.Tutorial.TutorialVovaController>() ?? enemyObj.GetComponentInParent<Combat.Tutorial.TutorialVovaController>())
+            : null;
+        if (tutorialVova != null)
+        {
+            bool wasDefeated = tutorialVova.IsDefeated;
+            bool stunnedBeforeFinisher = tutorialVova.IsStunned;
+            tutorialVova.ExecuteFocusFinisher();
+            if (!wasDefeated && tutorialVova.IsDefeated) RewardFocusKill(stunnedBeforeFinisher);
+            killedEnemy = true;
             return;
         }
 
+        var entity = enemyObj != null
+            ? (enemyObj.GetComponent<Combat.Common.ICombatEntity2D>() ?? enemyObj.GetComponentInParent<Combat.Common.ICombatEntity2D>())
+            : null;
+        bool wasAlive = entity != null && !entity.IsDead;
+        var enemy = ((Component)entity)?.GetComponentInParent<Combat.EnemyAIController2D>();
+        bool wasStunned = enemy != null && enemy.IsStunned;
+
         if (isLethal)
         {
+            if (enemy != null && enemy.TryFinishCutsceneStun(lockedStrikeDir))
+            {
+                if (activeFocusStrikeVfx != null)
+                    activeFocusStrikeVfx.SetImpactTint(new Color(1f, 0.28f, 0.25f, 1f));
+                RewardFocusKill(wasStunned);
+                killedEnemy = true;
+                return;
+            }
+
             if (activeFocusStrikeVfx != null)
             {
                 activeFocusStrikeVfx.SetImpactTint(new Color(1f, 0.28f, 0.25f, 1f));
@@ -1391,38 +1436,24 @@ public class FocusManager : MonoBehaviour
 
             if (enemyObj != null)
             {
-                var vova = enemyObj.GetComponent<Combat.Tutorial.TutorialVovaController>() ?? enemyObj.GetComponentInParent<Combat.Tutorial.TutorialVovaController>();
-                if (vova != null)
+                var target = enemyObj.GetComponent<Combat.IHurtboxTarget2D>() ?? enemyObj.GetComponentInParent<Combat.IHurtboxTarget2D>();
+                if (target != null)
                 {
-                    vova.ExecuteFocusFinisher();
-                }
-                else
-                {
-                    var target = enemyObj.GetComponent<Combat.IHurtboxTarget2D>() ?? enemyObj.GetComponentInParent<Combat.IHurtboxTarget2D>();
-                    if (target != null)
+                    Combat.AttackConfig lethalAttack = new Combat.AttackConfig
                     {
-                        Combat.AttackConfig lethalAttack = new Combat.AttackConfig
-                        {
-                            attackName = "Фокусный смертельный выпад",
-                            damage = 9999f,
-                            targetedZones = Combat.CombatZone.High | Combat.CombatZone.Mid | Combat.CombatZone.Low,
-                            knockbackForce = new Vector2(8f, 2.5f),
-                            attacker = gameObject
-                        };
-                        target.TakeHit(lethalAttack, Combat.CombatZone.Mid, point.transform.position, Vector2.right);
-                    }
-
-                    enemyObj.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
-                    enemyObj.SendMessage("Die", SendMessageOptions.DontRequireReceiver);
+                        attackName = "Фокусный смертельный выпад",
+                        damage = 9999f,
+                        targetedZones = Combat.CombatZone.High | Combat.CombatZone.Mid | Combat.CombatZone.Low,
+                        knockbackForce = new Vector2(8f, 2.5f),
+                        attacker = gameObject
+                    };
+                    target.TakeHit(lethalAttack, Combat.CombatZone.Mid, point.transform.position, lockedStrikeDir.sqrMagnitude > 0.001f ? lockedStrikeDir : Vector2.right);
                 }
+
+                enemyObj.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
             }
 
-            if (lethalWeakPointBonusLiquid > 0f)
-            {
-                AddFocus(lethalWeakPointBonusLiquid);
-            }
-            ApplyKillBuffs();
-            ExitFocus();
+            killedEnemy = entity == null || (wasAlive && entity.IsDead);
         }
         else
         {
@@ -1434,28 +1465,29 @@ public class FocusManager : MonoBehaviour
 
             if (enemyObj != null)
             {
+                var upgrades = GetPlayer().GetComponent<Combat.Player.PlayerHealth2D>();
+                float damage = normalStrikeDamage * (upgrades ? upgrades.ShopFocusDamageMultiplier : 1f);
                 var target = enemyObj.GetComponent<Combat.IHurtboxTarget2D>() ?? enemyObj.GetComponentInParent<Combat.IHurtboxTarget2D>();
                 if (target != null)
                 {
                     Combat.AttackConfig normalAttack = new Combat.AttackConfig
                     {
                         attackName = "Фокусный выпад",
-                        damage = normalStrikeDamage,
+                        damage = damage,
+                        staggerDamage = normalStrikeDamage * (upgrades ? upgrades.ShopStaggerMultiplier : 1f),
                         targetedZones = Combat.CombatZone.Mid,
                         knockbackForce = new Vector2(5f, 1.5f),
                         attacker = gameObject
                     };
-                    target.TakeHit(normalAttack, Combat.CombatZone.Mid, point.transform.position, Vector2.right);
+                    target.TakeHit(normalAttack, Combat.CombatZone.Mid, point.transform.position, lockedStrikeDir.sqrMagnitude > 0.001f ? lockedStrikeDir : Vector2.right);
                 }
 
-                enemyObj.SendMessage("TakeDamage", normalStrikeDamage, SendMessageOptions.DontRequireReceiver);
+                enemyObj.SendMessage("TakeDamage", damage, SendMessageOptions.DontRequireReceiver);
             }
 
-            if (!continueFocusAfterHit)
-            {
-                ExitFocus();
-            }
+            killedEnemy = wasAlive && entity != null && entity.IsDead;
         }
+        if (wasAlive && entity.IsDead && enemy != null) RewardFocusKill(wasStunned);
     }
 
     /// <summary>
@@ -1517,6 +1549,55 @@ public class FocusManager : MonoBehaviour
     public void ApplyKillBuffs()
     {
         OnLethalKill?.Invoke();
+    }
+
+    private void TriggerFocusKillImpact()
+    {
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            var camFollow = cam.GetComponent<Combat.Cameras.CameraFollow2D>();
+            if (camFollow != null && focusKillShakeDuration > 0f && focusKillShakeIntensity > 0f)
+            {
+                camFollow.Shake(focusKillShakeDuration, focusKillShakeIntensity);
+            }
+        }
+
+        if (focusKillTimeStopDuration > 0f && gameObject.activeInHierarchy)
+        {
+            if (_killTimeStopRoutine != null)
+            {
+                StopCoroutine(_killTimeStopRoutine);
+            }
+            _killTimeStopRoutine = StartCoroutine(KillTimeStopRoutine(focusKillTimeStopDuration));
+        }
+    }
+
+    private IEnumerator KillTimeStopRoutine(float duration)
+    {
+        _isKillTimeStopActive = true;
+        Time.timeScale = 0f;
+        Time.fixedDeltaTime = 0.02f;
+
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            if (!Combat.UI.PauseMenuController.IsGamePaused)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                Time.timeScale = 0f;
+            }
+            yield return null;
+        }
+
+        _isKillTimeStopActive = false;
+        _killTimeStopRoutine = null;
+
+        if (!Combat.UI.PauseMenuController.IsGamePaused)
+        {
+            Time.timeScale = isFocusActive ? timeScaleInFocus : 1f;
+            Time.fixedDeltaTime = isFocusActive ? 0.02f * Time.timeScale : 0.02f;
+        }
     }
 
 
@@ -1719,6 +1800,7 @@ public class FocusManager : MonoBehaviour
     /// </summary>
     public void ConsumeFocus(float amount)
     {
+        if (LessonTarget) return;
         if (amount <= 0f) return;
         RecalculateBounds();
 

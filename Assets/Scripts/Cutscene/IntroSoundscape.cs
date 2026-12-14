@@ -91,6 +91,20 @@ namespace Combat.Cutscene
             }
         }
 
+        public void StopCutsceneCuesForSkip()
+        {
+            if (_cues == null) return;
+            for (int i = 0; i < 5 && i < _cues.Length; i++)
+            {
+                if (_envelopes != null && _envelopes[i] != null)
+                {
+                    StopCoroutine(_envelopes[i]);
+                    _envelopes[i] = null;
+                }
+                if (_cues[i] != null) _cues[i].Stop();
+            }
+        }
+
         private void Cue(int channel, AudioClip clip, float volume, float pitch, float offset, float duration, float attack, float release, float pan = 0f)
         {
             if (clip == null || _cues == null) return;

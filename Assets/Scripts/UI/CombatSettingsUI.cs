@@ -87,7 +87,6 @@ namespace Combat.UI
         [SerializeField] private Text runeBarOffsetYValueText;
         [SerializeField] private Slider runeBarOffsetXSlider;
         [SerializeField] private Text runeBarOffsetXValueText;
-        [SerializeField] private Toggle showRuneBarOnlyInMagicToggle;
 
         [Header("--- Tutorial Mode Overrides ---")]
         [SerializeField] private bool isTutorialMode = false;
@@ -450,10 +449,6 @@ namespace Combat.UI
             {
                 runeBarOffsetXSlider.onValueChanged.AddListener(OnRuneBarOffsetXChanged);
             }
-            if (showRuneBarOnlyInMagicToggle != null)
-            {
-                showRuneBarOnlyInMagicToggle.onValueChanged.AddListener(OnShowRuneBarOnlyInMagicChanged);
-            }
         }
 
         private void OnSettingsChangedFromExternal(WheelSettingsData data)
@@ -606,11 +601,6 @@ namespace Combat.UI
                 {
                     runeBarOffsetXSlider.value = data.runeBarOffsetX;
                     if (runeBarOffsetXValueText != null) runeBarOffsetXValueText.text = $"{Mathf.RoundToInt(data.runeBarOffsetX)} px";
-                }
-                if (showRuneBarOnlyInMagicToggle != null)
-                {
-                    showRuneBarOnlyInMagicToggle.isOn = data.showRuneBarOnlyInMagic;
-                    UpdateToggleVisuals(showRuneBarOnlyInMagicToggle, data.showRuneBarOnlyInMagic);
                 }
 
                 UpdatePlacementButtonsVisuals(data.wheelPlacement);
@@ -987,16 +977,6 @@ namespace Combat.UI
             });
         }
 
-        private void OnShowRuneBarOnlyInMagicChanged(bool val)
-        {
-            if (_isUpdatingUI) return;
-            UpdateToggleVisuals(showRuneBarOnlyInMagicToggle, val);
-            CommitChange(s =>
-            {
-                s.showRuneBarOnlyInMagic = val;
-                ApplyRuneBarToUI(s);
-            });
-        }
 
         private void ApplyRuneBarToUI(WheelSettingsData data)
         {
@@ -1039,7 +1019,6 @@ namespace Combat.UI
             if (immortalOneHpToggle != null) UpdateToggleVisuals(immortalOneHpToggle, data.immortalOneHp);
             if (showWheelToggle != null) UpdateToggleVisuals(showWheelToggle, data.showFencingWheel);
             if (enableDeadZoneToggle != null) UpdateToggleVisuals(enableDeadZoneToggle, data.enableDeadZone);
-            if (showRuneBarOnlyInMagicToggle != null) UpdateToggleVisuals(showRuneBarOnlyInMagicToggle, data.showRuneBarOnlyInMagic);
             UpdateDeadZoneSliderVisuals(data.enableDeadZone);
             UpdatePlacementButtonsVisuals(data.wheelPlacement);
         }

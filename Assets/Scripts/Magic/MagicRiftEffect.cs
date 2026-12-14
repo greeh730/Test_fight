@@ -9,8 +9,6 @@ namespace Magic
     {
         VoidPurple = 0,
         SoulMagenta = 1,
-        ThreadViolet = 2,
-        KunaiJadeGold = 3,
         SwapGoldViolet = 4,
         CrimsonShatter = 5
     }
@@ -175,36 +173,6 @@ namespace Magic
                     _glowIntensity = 1.05f;
                     _baseLightIntensity = 1.0f * lightIntensityMult;
                     _lightRadius = 3.2f * Mathf.Clamp(_baseScale, 0.8f, 2.2f);
-                    break;
-
-                case RiftStyle.ThreadViolet:
-                    _coreColor = new Color(0.04f, 0.01f, 0.08f, 1f);
-                    _rimColor = new Color(0.66f, 0.28f, 1.0f, 1f);
-                    _auraColor = new Color(0.38f, 0.10f, 0.85f, 1f);
-                    _glowColor = new Color(0.55f, 0.22f, 1.0f, 1f);
-                    _wispColor = new Color(0.82f, 0.64f, 1.0f, 0.82f);
-                    _orbColor = new Color(0.88f, 0.72f, 1.0f, 1f);
-                    _coreEmission = 0.05f;
-                    _rimEmission = 2.65f;
-                    _auraEmission = 1.35f;
-                    _glowIntensity = 0.95f;
-                    _baseLightIntensity = 0.9f * lightIntensityMult;
-                    _lightRadius = 2.8f * Mathf.Clamp(_baseScale, 0.7f, 2.0f);
-                    break;
-
-                case RiftStyle.KunaiJadeGold:
-                    _coreColor = new Color(0.01f, 0.04f, 0.05f, 1f);
-                    _rimColor = new Color(0.22f, 0.96f, 0.84f, 1f);
-                    _auraColor = new Color(0.95f, 0.78f, 0.22f, 1f);
-                    _glowColor = new Color(0.25f, 0.92f, 0.88f, 1f);
-                    _wispColor = new Color(1.0f, 0.90f, 0.45f, 0.88f);
-                    _orbColor = new Color(0.55f, 0.98f, 1.0f, 1f);
-                    _coreEmission = 0f;
-                    _rimEmission = 2.75f;
-                    _auraEmission = 1.50f;
-                    _glowIntensity = 1.0f;
-                    _baseLightIntensity = 1.05f * lightIntensityMult;
-                    _lightRadius = 3.0f * Mathf.Clamp(_baseScale, 0.7f, 2.0f);
                     break;
 
                 case RiftStyle.SwapGoldViolet:

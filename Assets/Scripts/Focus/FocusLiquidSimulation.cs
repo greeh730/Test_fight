@@ -7,7 +7,7 @@ using UnityEngine;
 /// - Поверхностные волны (1D shallow-water уравнение с сохранением объёма и капиллярным мениском у стенок)
 /// - Инерционное перекатывание (sloshing) от движения, прыжков, рывков и парирования игрока
 /// - Брызги (crown splash), всплывающие пузырьки воздуха, каустики и поглощение света по глубине (Beer-Lambert)
-/// - Фазовый переход цвета #C9FF00 -> #9400FF при полном заполнении ячейки и каскадный сброс при трате нижних ячеек
+/// - Фазовый переход цвета #C9FF00 -> #FFE478 при полном заполнении ячейки и каскадный сброс при трате нижних ячеек
 /// </summary>
 public class FocusLiquidSimulation
 {
@@ -16,6 +16,7 @@ public class FocusLiquidSimulation
     private const int MaxStreamDrops = 96;
     private const int MaxSplashDrops = 48;
     private const int MaxBubbles = 48;
+    private readonly float[] _readyPulse = new float[MaxSupportedCells];
 
     private struct StreamDrop
     {
@@ -40,7 +41,7 @@ public class FocusLiquidSimulation
         public float radius;
         public float life;
         public float maxLife;
-        public bool isPurple;
+        public bool isReady;
     }
 
     private struct Bubble
@@ -63,7 +64,7 @@ public class FocusLiquidSimulation
     public Texture2D Texture => _texture;
 
     public Color PouringColor { get; set; } = new Color(201f / 255f, 1f, 0f, 1f);      // #C9FF00
-    public Color FilledPurpleColor { get; set; } = new Color(148f / 255f, 0f, 1f, 1f); // #9400FF
+    public Color ReadyCellColor { get; set; } = new Color(1f, 228f / 255f, 120f / 255f, 1f); // #FFE478
     public Color FrameColor { get; set; } = new Color(4f / 255f, 4f / 255f, 6f / 255f, 1f);
     public Color EmptyChamberColor { get; set; } = new Color(0.055f, 0.065f, 0.085f, 0.90f);
 
@@ -94,7 +95,6 @@ public class FocusLiquidSimulation
     private float _logicalTargetUnits;
     private float _pendingSpoutUnits;
     private float _spoutEmitAccumulator;
-    private float _spoutNozzlePulse;
     private float _time;
     private float _sloshImpulseX;
     private float _sloshImpulseY;
@@ -165,6 +165,7 @@ public class FocusLiquidSimulation
             _texture = new Texture2D(Width, Height, TextureFormat.RGBA32, false)
             {
                 name = "FocusLiquidGaugeTex",
+                hideFlags = HideFlags.DontSave,
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
@@ -227,7 +228,6 @@ public class FocusLiquidSimulation
         if (addedUnits <= 0.001f) return;
 
         _pendingSpoutUnits += addedUnits;
-        _spoutNozzlePulse = 1f;
     }
 
     public void SyncLogicalTarget(float logicalTotalUnits, float unitsPerCell, bool cellsConsumed)
@@ -293,11 +293,6 @@ public class FocusLiquidSimulation
             ApplyImpactWave(targetFilled, 0.5f, -3.2f, 2.5f);
         }
 
-        // Не даём старым висящим внизу всплескам врать
-        if (oldFilled > targetFilled)
-        {
-            _spoutNozzlePulse = Mathf.Max(_spoutNozzlePulse, 0.3f);
-        }
     }
 
     public void AddInertialSlosh(float accelX, float accelY)
@@ -306,10 +301,10 @@ public class FocusLiquidSimulation
         _sloshImpulseY = Mathf.Clamp(_sloshImpulseY + accelY, -24f, 24f);
     }
 
-    public void SetAimReservation(bool isAiming, int topPurpleCellIndex, float aimRemaining01)
+    public void SetAimReservation(bool isAiming, int topReadyCellIndex, float aimRemaining01)
     {
         _isAiming = isAiming;
-        _aimCellIndex = topPurpleCellIndex;
+        _aimCellIndex = topReadyCellIndex;
         _aimRemaining01 = Mathf.Clamp01(aimRemaining01);
     }
 
@@ -343,8 +338,6 @@ public class FocusLiquidSimulation
 
     private void StepPhysics(float dt)
     {
-        _spoutNozzlePulse = Mathf.Max(0f, _spoutNozzlePulse - dt * 2.8f);
-
         // 1. Подача струи из верхнего горлышка
         EmitSpoutDrops(dt);
 
@@ -567,7 +560,7 @@ public class FocusLiquidSimulation
             // Рождаем брызги (Crown Splash) и пузырьки при попадании заметной капли
             if (Next01() < 0.42f)
             {
-                SpawnSplash(cell, normX * CellPixelSize, newFill * CellPixelSize + 1.5f, impactSpeed01, isPurple: false);
+                SpawnSplash(cell, normX * CellPixelSize, newFill * CellPixelSize + 1.5f, impactSpeed01, isReady: false);
             }
             if (newFill > 0.14f && Next01() < 0.48f)
             {
@@ -594,7 +587,7 @@ public class FocusLiquidSimulation
         }
     }
 
-    private void SpawnSplash(int cell, float lx, float ly, float energy01, bool isPurple)
+    private void SpawnSplash(int cell, float lx, float ly, float energy01, bool isReady)
     {
         int count = energy01 > 0.55f ? 2 : 1;
         for (int k = 0; k < count; k++)
@@ -615,7 +608,7 @@ public class FocusLiquidSimulation
                         radius = NextRange(1.1f, 2.0f),
                         life = 0f,
                         maxLife = NextRange(0.24f, 0.45f),
-                        isPurple = isPurple
+                        isReady = isReady
                     };
                     break;
                 }
@@ -851,36 +844,39 @@ public class FocusLiquidSimulation
     {
         BuildActiveDropBounds();
 
-        Color32 frameC32 = FrameColor;
         Color pourDeep = Color.Lerp(PouringColor, new Color(0.28f, 0.42f, 0f, 1f), 0.48f);
         Color pourBright = Color.Lerp(PouringColor, new Color(0.95f, 1f, 0.72f, 1f), 0.58f);
-        Color purpleDeep = Color.Lerp(FilledPurpleColor, new Color(0.18f, 0.01f, 0.36f, 1f), 0.46f);
-        Color purpleBright = Color.Lerp(FilledPurpleColor, new Color(0.90f, 0.72f, 1f, 1f), 0.52f);
+        Color readyDeep = Color.Lerp(ReadyCellColor, new Color(0.77f, 0.56f, 0.23f, 1f), 0.32f);
+        Color readyBright = Color.Lerp(ReadyCellColor, Color.white, 0.54f);
 
-        bool pouringFromTop = _pendingSpoutUnits > 0.01f || _spoutNozzlePulse > 0.02f;
+        float radius = CellPixelSize * 0.5f;
+        float stride = CellPixelSize + DividerPixelSize;
+        for (int cell = 0; cell < CellCount; cell++)
+            _readyPulse[cell] = 0.5f + 0.5f * Mathf.Sin(_time * 2.1f + cell * 1.73f);
         float aimPulse = _isAiming ? (0.5f + 0.5f * Mathf.Sin(_time * 16f)) : 0f;
 
         for (int py = 0; py < Height; py++)
         {
             int rowBase = py * Width;
+            int nearestCell = Mathf.Clamp(Mathf.FloorToInt(
+                (py + 0.5f - BorderPixelSize + DividerPixelSize * 0.5f) / stride), 0, CellCount - 1);
+            float dyFromCenter = py + 0.5f - GetCellBottomY(nearestCell) - radius;
+            float pulse = _readyPulse[nearestCell];
+            float glowStrength = _visualFill[nearestCell] >= 0.999f
+                ? _purplePhase[nearestCell] * Mathf.Lerp(0.20f, 0.43f, pulse) : 0f;
+            Color glowColor = Color.Lerp(ReadyCellColor, readyBright, pulse * 0.4f);
 
             for (int px = 0; px < Width; px++)
             {
                 int cell = GetCellAtPixel(px, py, out int lx, out int ly);
-
-                if (cell < 0)
+                float dxFromCenter = px + 0.5f - BorderPixelSize - radius;
+                float distanceToEdge = radius - Mathf.Sqrt(dxFromCenter * dxFromCenter + dyFromCenter * dyFromCenter);
+                float edgeCoverage = Mathf.Clamp01(distanceToEdge + 0.5f);
+                if (cell < 0 || edgeCoverage <= 0f)
                 {
-                    // Чёрная внешняя рамка и перегородки + светящееся горлышко в самом верху при подаче струи
-                    Color frameOut = FrameColor;
-
-                    if (pouringFromTop && py >= Height - BorderPixelSize && Mathf.Abs(px - Width * 0.5f) <= CellPixelSize * 0.17f)
-                    {
-                        float nozzleDist = Mathf.Abs(px - Width * 0.5f) / Mathf.Max(1f, CellPixelSize * 0.17f);
-                        float glow = Mathf.Clamp01((1f - nozzleDist) * (0.45f + 0.55f * _spoutNozzlePulse));
-                        frameOut = Color.Lerp(frameOut, pourBright, glow);
-                    }
-
-                    _pixels[rowBase + px] = frameOut;
+                    float fade = Mathf.Clamp01(1f + distanceToEdge / Mathf.Lerp(3.5f, 5f, pulse));
+                    glowColor.a = fade * fade * glowStrength;
+                    _pixels[rowBase + px] = glowColor;
                     continue;
                 }
 
@@ -917,9 +913,9 @@ public class FocusLiquidSimulation
 
                         // Глубина (Beer-Lambert): чем глубже от поверхности, тем гуще цвет
                         float depth01 = Mathf.Clamp01(distBelowSurface / Mathf.Max(8f, CellPixelSize * 0.85f));
-                        Color baseDeep = Color.Lerp(pourDeep, purpleDeep, phase);
-                        Color baseCore = Color.Lerp(PouringColor, FilledPurpleColor, phase);
-                        Color baseHighlight = Color.Lerp(pourBright, purpleBright, phase);
+                        Color baseDeep = Color.Lerp(pourDeep, readyDeep, phase);
+                        Color baseCore = Color.Lerp(PouringColor, ReadyCellColor, phase);
+                        Color baseHighlight = Color.Lerp(pourBright, readyBright, phase);
 
                         Color waterCol = Color.Lerp(baseCore, baseDeep, depth01 * 0.72f);
 
@@ -930,7 +926,14 @@ public class FocusLiquidSimulation
                         float causticStrength = Mathf.Lerp(0.18f, 0.08f, phase);
                         waterCol = Color.Lerp(waterCol, baseHighlight, caustic * causticStrength);
 
-                        // Волна алхимического перехода цвета #C9FF00 -> #9400FF
+                        if (fill >= 0.999f)
+                        {
+                            Color warmYellow = Color.Lerp(ReadyCellColor, readyDeep, 0.35f);
+                            Color tint = Color.Lerp(warmYellow, readyBright, pulse);
+                            waterCol = Color.Lerp(waterCol, tint, phase * (0.14f + 0.08f * caustic));
+                        }
+
+                        // Волна алхимического перехода цвета #C9FF00 -> #FFE478
                         if (_completeFlash[cell] > 0.01f)
                         {
                             waterCol = Color.Lerp(waterCol, Color.white, _completeFlash[cell] * 0.55f);
@@ -1026,13 +1029,14 @@ public class FocusLiquidSimulation
                     if (distSq <= r * r)
                     {
                         float a = Mathf.Clamp01(1f - Mathf.Sqrt(distSq) / Mathf.Max(0.5f, r));
-                        Color sc = _splashes[s].isPurple ? purpleBright : pourBright;
+                        Color sc = _splashes[s].isReady ? readyBright : pourBright;
                         col = Color.Lerp(col, sc, a * 0.92f);
                     }
                 }
 
                 // 5. Индикаторы состояния ячейки (резерв прицеливания, трата, нехватка ячеек)
-                bool isBorderPixel = lx <= 1 || lx >= CellPixelSize - 2 || ly <= 1 || ly >= CellPixelSize - 2;
+                bool isBorderPixel = distanceToEdge <= 2f;
+                col = Color.Lerp(FrameColor, col, Mathf.Clamp01(distanceToEdge - 1.5f));
 
                 if (_isAiming && cell == _aimCellIndex)
                 {
@@ -1044,7 +1048,7 @@ public class FocusLiquidSimulation
 
                 if (_consumeFlash[cell] > 0.01f)
                 {
-                    col = Color.Lerp(col, new Color(0.88f, 0.65f, 1f, 1f), _consumeFlash[cell] * 0.65f);
+                    col = Color.Lerp(col, readyBright, _consumeFlash[cell] * 0.65f);
                 }
 
                 if (_insufficientFlash[cell] > 0.01f)
@@ -1053,6 +1057,7 @@ public class FocusLiquidSimulation
                     col = Color.Lerp(col, warn, _insufficientFlash[cell] * (isBorderPixel ? 0.95f : 0.42f));
                 }
 
+                col.a *= edgeCoverage;
                 _pixels[rowBase + px] = col;
             }
         }

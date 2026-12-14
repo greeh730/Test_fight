@@ -177,6 +177,7 @@ namespace Combat.Cutscene
 
         private Coroutine _sequenceRoutine;
 
+        private bool _isSkipping;
         private bool _isFalling;
         private float _fallElapsed;
         private float _fallZoomStartSize;
@@ -192,6 +193,12 @@ namespace Combat.Cutscene
 
         /// <summary>Идёт ли сейчас падение (дрейф + полёт).</summary>
         public bool IsFalling => _isFalling;
+
+        /// <summary>Можно ли сейчас пропустить катсцену прямо к падению.</summary>
+        public bool CanSkipCutscene => !_isSkipping && !_isFalling && !IsFallFinished;
+
+        /// <summary>Ссылка на контроллер точки Омеги в пустоте.</summary>
+        public IntroVoidCameraAndPoint VoidIntro => voidIntro;
 
         /// <summary>Точка контакта с полом (центр тела Иво в момент удара).</summary>
         public Vector3 LandingPosition => _landingPosition;
@@ -226,6 +233,11 @@ namespace Combat.Cutscene
 
         private void Awake()
         {
+            if (CutsceneTrigger2D.IsEditorPreview)
+            {
+                enabled = false;
+                return;
+            }
             foreach (var root in gameObject.scene.GetRootGameObjects())
             {
                 if (root.name != "BrickPitGrid") continue;
@@ -274,11 +286,70 @@ namespace Combat.Cutscene
 
         private void HandleZoomFinished()
         {
+            if (_isSkipping || _isFalling || IsFallFinished) return;
             if (_sequenceRoutine != null)
             {
                 StopCoroutine(_sequenceRoutine);
             }
             _sequenceRoutine = StartCoroutine(RunVoidSequenceRoutine());
+        }
+
+        /// <summary>
+        /// Немедленно пропускает вступительную сцену в пустоте и переходит прямо к падению Иво.
+        /// </summary>
+        public bool SkipToFall()
+        {
+            if (!CanSkipCutscene) return false;
+            _isSkipping = true;
+
+            StopAllCoroutines();
+            _sequenceRoutine = null;
+
+            _sound?.StopCutsceneCuesForSkip();
+            if (omegaParticles != null)
+            {
+                omegaParticles.ClearAllImmediatelyForSkip();
+            }
+
+            if (voidIntro != null)
+            {
+                voidIntro.ForceFinishForFallSkip();
+            }
+
+            if (rightSphere != null)
+            {
+                rightSphere.SetTrailEmitting(false);
+                rightSphere.gameObject.SetActive(false);
+            }
+            if (alphaEclipseSphere != null)
+            {
+                alphaEclipseSphere.SetTrailEmitting(false);
+                alphaEclipseSphere.gameObject.SetActive(false);
+            }
+            if (glitchAnomaly != null)
+            {
+                glitchAnomaly.gameObject.SetActive(false);
+            }
+
+            if (leftSphere != null)
+            {
+                leftSphere.transform.position = leftSpherePosition;
+                leftSphere.SetPalette(yellowCoreColor, yellowEdgeColor, yellowCoronaColor);
+                leftSphere.SetEmissionProfile(2.8f, 0.72f, 0.58f);
+                leftSphere.SetScaleAndEmissionMultipliers(1f, 1f);
+                leftSphere.SetAppearProgress(1f);
+                leftSphere.SetTrailEmitting(false);
+                leftSphere.gameObject.SetActive(true);
+            }
+
+            if (voidIntro != null)
+            {
+                voidIntro.SetScriptedCameraPosition(leftSpherePosition);
+            }
+
+            _fallZoomStartSize = 0f;
+            _sequenceRoutine = StartCoroutine(FallInVoidRoutine());
+            return true;
         }
 
         private IEnumerator RunVoidSequenceRoutine()
@@ -703,6 +774,15 @@ namespace Combat.Cutscene
                 cameraFollow.Target = playerController.transform;
                 cameraFollow.enabled = true;
                 cameraFollow.SnapToTarget();
+            }
+
+            var gameCursor = FindAnyObjectByType<Combat.UI.GameCursorTrail>(FindObjectsInactive.Include);
+            if (gameCursor != null)
+            {
+                var rootCanvas = gameCursor.GetComponentInParent<Canvas>(true);
+                if (rootCanvas != null) rootCanvas.gameObject.SetActive(true);
+                var cursorUi = gameCursor.GetComponent<IntroCursorUI>();
+                if (cursorUi != null) cursorUi.ShowCursor();
             }
 
         }
@@ -1471,5 +1551,66 @@ private IEnumerator ReturnAndOmegaAscendRoutine(Vector3 panLeftPos)
             source.pitch = pitch;
             source.PlayOneShot(clip);
         }
+
+#if UNITY_EDITOR
+        internal void GetEditorFallPreview(out Vector3 anchorPos, out float groundY, out bool hasGround)
+        {
+            groundY = 0f;
+            Vector3 startPos = leftSphere != null ? leftSphere.transform.position : Vector3.zero;
+            anchorPos = ResolveDriftAnchorPosition(startPos);
+            anchorPos.z = 0f;
+            hasGround = landOnGround && TryFindGroundBelow(anchorPos, out groundY);
+            if (!hasGround)
+            {
+                groundY = playerController != null ? playerController.transform.position.y : fallbackLandingY;
+            }
+        }
+
+        private void OnDrawGizmos()
+        {
+            Vector3 startPos = leftSphere != null ? leftSphere.transform.position : new Vector3(-0.78f, 0f, 0f);
+            startPos.z = 0f;
+            GetEditorFallPreview(out Vector3 anchorPos, out float groundY, out bool hasGround);
+
+            Camera cam = cutsceneCamera != null ? cutsceneCamera : Camera.main;
+            float aspect = cam != null && cam.aspect > 0.1f ? cam.aspect : 16f / 9f;
+            float ortho = fallCameraOrthoSize > 0f ? fallCameraOrthoSize : 2.6f;
+            float halfW = ortho * aspect;
+
+            // 1. Дрейф из пустоты к входу в локацию
+            Gizmos.color = new Color(0.35f, 0.85f, 1f, 0.7f);
+            Gizmos.DrawLine(startPos, anchorPos);
+            Gizmos.DrawWireSphere(startPos, 0.25f);
+
+            // 2. Вход в локацию и ширина кадра камеры при падении
+            Gizmos.color = new Color(1f, 0.85f, 0.2f, 0.95f);
+            Gizmos.DrawWireSphere(anchorPos, 0.3f);
+            Gizmos.DrawLine(
+                new Vector3(anchorPos.x - halfW, anchorPos.y, 0f),
+                new Vector3(anchorPos.x + halfW, anchorPos.y, 0f));
+            Gizmos.color = new Color(0.35f, 0.85f, 1f, 0.4f);
+            Gizmos.DrawWireCube(anchorPos, new Vector3(halfW * 2f, ortho * 2f, 0.01f));
+
+            // 3. Вертикальная линия падения и точка приземления
+            Vector3 landPoint = new Vector3(anchorPos.x, groundY, 0f);
+            Gizmos.color = hasGround ? new Color(0.25f, 1f, 0.45f, 0.95f) : new Color(1f, 0.55f, 0.2f, 0.85f);
+            Gizmos.DrawLine(anchorPos, landPoint);
+            Gizmos.DrawLine(landPoint + Vector3.left * 1.1f, landPoint + Vector3.right * 1.1f);
+            Gizmos.DrawWireSphere(landPoint, 0.28f);
+
+            var labelStyle = new GUIStyle(UnityEditor.EditorStyles.boldLabel);
+            labelStyle.normal.textColor = new Color(1f, 0.9f, 0.35f, 1f);
+            UnityEditor.Handles.Label(startPos + Vector3.up * 0.45f,
+                $"Старт падения из пустоты ({startPos.x:F2}, {startPos.y:F2})", labelStyle);
+            UnityEditor.Handles.Label(anchorPos + Vector3.right * 0.45f,
+                $"Вход в локацию ({anchorPos.x:F2}, {anchorPos.y:F2}) | ширина камеры ~{halfW * 2f:F1}", labelStyle);
+
+            labelStyle.normal.textColor = hasGround ? new Color(0.35f, 1f, 0.55f, 1f) : new Color(1f, 0.65f, 0.3f, 1f);
+            string landLabel = hasGround
+                ? $"Приземление на пол ({landPoint.x:F2}, {landPoint.y:F2})"
+                : $"Нет пола под X={landPoint.x:F2} (резерв Y={landPoint.y:F2})";
+            UnityEditor.Handles.Label(landPoint + new Vector3(0.45f, 0.35f, 0f), landLabel, labelStyle);
+        }
+#endif
     }
 }

@@ -24,8 +24,6 @@ namespace Fencing
         [Tooltip("Радиус UI колеса в пикселях")]
         [SerializeField] private float uiRadius = 90f;
 
-        [Tooltip("Отображать ли текстовые метки направлений (L, UL, UR и т.д.) вокруг колеса")]
-        [SerializeField] private bool showDirectionLabels = false;
 
         [Header("Расположение UI")]
         [Tooltip("Положение колеса на экране (слева внизу / справа внизу)")]
@@ -36,14 +34,10 @@ namespace Fencing
         [SerializeField] private RectTransform orbIndicator;
         private CanvasGroup canvasGroup;
 
-        [Header("Стрелки на лепестках колеса (Магическая стойка)")]
-        [Tooltip("Показывать ли устаревшие стрелки направлений на лепестках в магической стойке")]
-        [SerializeField] private bool showLegacyDirectionArrowsOnWheel = false;
 
         [Tooltip("Размер иконки стрелки на лепестке колеса в пикселях")]
         [SerializeField] private float arrowIconSize = 48f;
 
-        private readonly List<Image> arrowIcons = new List<Image>();
 
         [Header("Строка действий / стрелок (UI над колесом)")]
         [Tooltip("Объект строки над колесом (черный прямоугольник с белой обводкой)")]
@@ -67,15 +61,10 @@ namespace Fencing
         [Tooltip("Цвет фона внутри строки")]
         [SerializeField] private Color runeBarFillColor = new Color(0.04f, 0.04f, 0.06f, 0.96f);
 
-        [Tooltip("Показывать пустую строку только в магической стойке")]
-        [SerializeField] private bool showBarOnlyInMagicStance = true;
 
         [Header("Заклинания и темы магии")]
         [Tooltip("Активное заклинание (BaseMagicSpell)")]
         [SerializeField] private Magic.BaseMagicSpell activeSpell;
-
-        [Tooltip("Компонент механики заклинания Огонь (для обратной совместимости)")]
-        [SerializeField] private Magic.FireSpell fireSpell;
 
         [Header("Иконка заклинания на счётчике")]
         [Tooltip("Размер иконки/значка заклинания в пикселях")]
@@ -86,24 +75,16 @@ namespace Fencing
 
         private float flashTimer = 0f;
         private AttackDirection lastAttackDirection = AttackDirection.None;
-        private readonly List<Text> directionLabels = new List<Text>();
         private Coroutine _comboFlashRoutine;
-        private Magic.PlayerMagicManager _cachedMagicManager;
 
-        private bool ShouldShowMagicBar(bool isMagicStance)
+        private bool ShouldShowMagicBar()
         {
             if (Combat.Tutorial.PlayerCapabilityController.Instance != null &&
                 !Combat.Tutorial.PlayerCapabilityController.Instance.CanCastMagic)
             {
                 return false;
             }
-            if (!showBarOnlyInMagicStance || isMagicStance) return true;
-
-            if (_cachedMagicManager == null)
-            {
-                _cachedMagicManager = FindAnyObjectByType<Magic.PlayerMagicManager>();
-            }
-            return _cachedMagicManager != null && !_cachedMagicManager.RequireMagicStance;
+            return true;
         }
 
         private static readonly Dictionary<AttackDirection, Sprite> cachedArrowSprites = new Dictionary<AttackDirection, Sprite>();
@@ -114,27 +95,10 @@ namespace Fencing
         public RectTransform MagicRuneBar => magicArrowBar;
         public Transform ArrowSlotsContainer => (magicArrowBar != null) ? magicArrowBar.Find("Fill/ArrowSlots") : null;
         public Transform RuneSlotsContainer => ArrowSlotsContainer;
-        public Magic.FireSpell FireSpell
-        {
-            get => (fireSpell != null) ? fireSpell : (activeSpell as Magic.FireSpell);
-            set
-            {
-                fireSpell = value;
-                activeSpell = value;
-            }
-        }
         public Magic.BaseMagicSpell ActiveSpell
         {
-            get
-            {
-                if (activeSpell == null && fireSpell != null) activeSpell = fireSpell;
-                return activeSpell;
-            }
-            set
-            {
-                activeSpell = value;
-                if (activeSpell is Magic.FireSpell fs) fireSpell = fs;
-            }
+            get => activeSpell;
+            set => activeSpell = value;
         }
         public float SpellBadgeSize
         {
@@ -160,7 +124,6 @@ namespace Fencing
             set
             {
                 arrowIconSize = Mathf.Max(12f, value);
-                UpdateArrowIconsPosition();
             }
         }
         public float RuneIconSize
@@ -168,8 +131,6 @@ namespace Fencing
             get => arrowIconSize;
             set => ArrowIconSize = value;
         }
-        public List<Image> ArrowIcons => arrowIcons;
-        public List<Image> RuneIcons => arrowIcons;
 
         public float RuneBarWidth
         {
@@ -231,16 +192,6 @@ namespace Fencing
             }
         }
 
-        public bool ShowBarOnlyInMagicStance
-        {
-            get => showBarOnlyInMagicStance;
-            set
-            {
-                showBarOnlyInMagicStance = value;
-                if (wheel != null) HandleStanceChanged(wheel.CurrentStance);
-            }
-        }
-
         public float UIRadius
         {
             get => uiRadius;
@@ -248,31 +199,10 @@ namespace Fencing
             {
                 uiRadius = Mathf.Max(40f, value);
                 if (wheelGraphic != null) wheelGraphic.UIRadius = uiRadius;
-                UpdateLabelsPosition();
-                UpdateRuneIconsPosition();
                 UpdateMagicRuneBarPosition();
             }
         }
 
-        public bool ShowDirectionLabels
-        {
-            get => showDirectionLabels;
-            set
-            {
-                showDirectionLabels = value;
-                if (value && directionLabels.Count == 0)
-                {
-                    CreateDirectionLabels();
-                }
-                else
-                {
-                    foreach (var lbl in directionLabels)
-                    {
-                        if (lbl != null) lbl.gameObject.SetActive(value);
-                    }
-                }
-            }
-        }
 
         public Combat.Settings.FencingWheelPlacement Placement
         {
@@ -328,7 +258,6 @@ namespace Fencing
                 canvasGroup.blocksRaycasts = data.showFencingWheel;
                 canvasGroup.interactable = data.showFencingWheel;
 
-                UpdateArrowIconsPosition();
 
                 if (magicArrowBar == null)
                 {
@@ -340,8 +269,7 @@ namespace Fencing
 
                 if (magicArrowBar != null && wheel != null)
                 {
-                    bool isMagic = (wheel.CurrentStance == StanceType.Magic);
-                    magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
+                    magicArrowBar.gameObject.SetActive(ShouldShowMagicBar());
                 }
                 return;
             }
@@ -357,12 +285,10 @@ namespace Fencing
             canvasGroup.interactable = data.showFencingWheel;
 
             if (data.arrowIconSize > 0f) arrowIconSize = data.arrowIconSize;
-            UpdateArrowIconsPosition();
 
             if (data.runeBarWidth > 0f) runeBarWidth = data.runeBarWidth;
             if (data.runeBarHeight > 0f) runeBarHeight = data.runeBarHeight;
             runeBarOffset = new Vector2(data.runeBarOffsetX, data.runeBarOffsetY);
-            showBarOnlyInMagicStance = data.showRuneBarOnlyInMagic;
             if (magicArrowBar == null)
             {
                 var t = transform.Find("MagicArrowBar");
@@ -373,8 +299,7 @@ namespace Fencing
 
             if (magicArrowBar != null && wheel != null)
             {
-                bool isMagic = (wheel.CurrentStance == StanceType.Magic);
-                magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
+                magicArrowBar.gameObject.SetActive(ShouldShowMagicBar());
             }
         }
 
@@ -412,8 +337,7 @@ namespace Fencing
             {
                 wheel.OnAttack += HandleAttack;
                 wheel.OnGeometryChanged += HandleGeometryChanged;
-                wheel.OnStanceChanged += HandleStanceChanged;
-                HandleStanceChanged(wheel.CurrentStance);
+                RefreshWheelAppearance();
             }
 
             Combat.Settings.CombatSettingsManager.OnSettingsChanged += HandleSettingsChanged;
@@ -429,7 +353,6 @@ namespace Fencing
             {
                 wheel.OnAttack -= HandleAttack;
                 wheel.OnGeometryChanged -= HandleGeometryChanged;
-                wheel.OnStanceChanged -= HandleStanceChanged;
             }
 
             Combat.Settings.CombatSettingsManager.OnSettingsChanged -= HandleSettingsChanged;
@@ -440,47 +363,28 @@ namespace Fencing
             ApplySettings(data);
         }
 
-        private void HandleStanceChanged(StanceType stance)
+        private void RefreshWheelAppearance()
         {
-            bool isMagic = (stance == StanceType.Magic);
-
-            if (wheelGraphic != null)
-            {
-                wheelGraphic.SetStance(stance);
-            }
 
             if (orbIndicator != null)
             {
                 var img = orbIndicator.GetComponent<Image>();
                 if (img != null)
                 {
-                    img.color = isMagic 
-                        ? new Color(0.25f, 0.85f, 1.0f, 1f) 
-                        : new Color(1.0f, 0.42f, 0.25f, 1f);
+                    img.color = new Color(1f, 0.42f, 0.25f, 1f);
                 }
             }
 
-            // Стрелки отображаются ТОЛЬКО если включены устаревшие стрелки на колесе
-            for (int i = 0; i < arrowIcons.Count; i++)
+            foreach (Transform child in transform)
             {
-                if (arrowIcons[i] != null)
-                {
-                    arrowIcons[i].gameObject.SetActive(isMagic && showLegacyDirectionArrowsOnWheel);
-                }
-            }
-
-            for (int i = 0; i < directionLabels.Count; i++)
-            {
-                if (directionLabels[i] != null)
-                {
-                    directionLabels[i].gameObject.SetActive(isMagic && showDirectionLabels);
-                }
+                if (child.name.StartsWith("Arrow_") || child.name.StartsWith("Rune_") || child.name.StartsWith("Label_"))
+                    child.gameObject.SetActive(false);
             }
 
             // Пустая строка над колесом
             if (magicArrowBar != null)
             {
-                magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
+                magicArrowBar.gameObject.SetActive(ShouldShowMagicBar());
             }
         }
 
@@ -488,17 +392,10 @@ namespace Fencing
         {
             if (wheel == null) return;
 
-            // Синхронизация палитры колеса со стойкой
-            if (wheelGraphic != null && wheelGraphic.CurrentStance != wheel.CurrentStance)
-            {
-                HandleStanceChanged(wheel.CurrentStance);
-            }
-
-            bool isMagic = (wheel.CurrentStance == StanceType.Magic);
 
             if (magicArrowBar != null)
             {
-                bool targetBarActive = ShouldShowMagicBar(isMagic);
+                bool targetBarActive = ShouldShowMagicBar();
                 if (magicArrowBar.gameObject.activeSelf != targetBarActive)
                 {
                     magicArrowBar.gameObject.SetActive(targetBarActive);
@@ -534,89 +431,6 @@ namespace Fencing
                 wheelGraphic.UpdateOrbState(normalizedPos, hovered, lastAttackDirection, flashTimer);
             }
 
-            // 5. Интерактивная подсветка и масштабирование стрелок на лепестках колеса
-            bool showWheelArrows = isMagic && showLegacyDirectionArrowsOnWheel;
-            for (int i = 0; i < arrowIcons.Count && i < wheel.AttackSectors.Count; i++)
-            {
-                var arrowImg = arrowIcons[i];
-                if (arrowImg == null) continue;
-
-                if (!showWheelArrows)
-                {
-                    if (arrowImg.gameObject.activeSelf) arrowImg.gameObject.SetActive(false);
-                    continue;
-                }
-                else
-                {
-                    if (!arrowImg.gameObject.activeSelf) arrowImg.gameObject.SetActive(true);
-                }
-
-                AttackDirection dir = wheel.AttackSectors[i].direction;
-
-                bool isHovered = (hovered == dir);
-                bool isFlashing = (lastAttackDirection == dir && flashTimer > 0.01f);
-
-                float targetScale = isHovered ? 1.35f : 1.05f;
-                arrowImg.rectTransform.localScale = Vector3.Lerp(arrowImg.rectTransform.localScale, Vector3.one * targetScale, Time.deltaTime * 14f);
-
-                if (wheel.IsMagicLocked)
-                {
-                    arrowImg.color = new Color(0.4f, 0.4f, 0.45f, 0.3f);
-                }
-                else if (isFlashing || isHovered)
-                {
-                    arrowImg.color = (ActiveSpell != null && ActiveSpell.ThemeWheelArrows)
-                        ? Color.Lerp(ActiveSpell.ArrowColor, Color.white, 0.5f)
-                        : Color.white;
-                }
-                else
-                {
-                    arrowImg.color = (ActiveSpell != null && ActiveSpell.ThemeWheelArrows)
-                        ? ActiveSpell.ArrowColor
-                        : new Color(1f, 1f, 1f, 0.85f);
-                }
-            }
-
-            // 6. Подсветка внешних текстовых меток (ТОЛЬКО в стойке магии)
-            for (int i = 0; i < directionLabels.Count && i < wheel.AttackSectors.Count; i++)
-            {
-                var lbl = directionLabels[i];
-                if (lbl == null) continue;
-
-                if (!isMagic || !showDirectionLabels)
-                {
-                    if (lbl.gameObject.activeSelf) lbl.gameObject.SetActive(false);
-                    continue;
-                }
-                else
-                {
-                    if (!lbl.gameObject.activeSelf) lbl.gameObject.SetActive(true);
-                }
-
-                AttackDirection dir = wheel.AttackSectors[i].direction;
-                Color baseColor = GetDirectionRuneColor(dir);
-
-                bool isHovered = (hovered == dir);
-                bool isFlashing = (lastAttackDirection == dir && flashTimer > 0.01f);
-
-                float targetScale = isHovered ? 1.2f : 1.0f;
-                lbl.rectTransform.localScale = Vector3.Lerp(lbl.rectTransform.localScale, Vector3.one * targetScale, Time.deltaTime * 14f);
-
-                if (isFlashing)
-                {
-                    lbl.color = Color.Lerp(baseColor, Color.white, flashTimer);
-                }
-                else if (isHovered)
-                {
-                    lbl.color = Color.Lerp(baseColor, Color.white, 0.35f);
-                }
-                else
-                {
-                    Color c = baseColor;
-                    c.a = 0.85f;
-                    lbl.color = c;
-                }
-            }
         }
 
         private void HandleAttack(AttackDirection dir)
@@ -631,8 +445,6 @@ namespace Fencing
             {
                 wheelGraphic.SetVerticesDirty();
             }
-            UpdateLabelsPosition();
-            UpdateArrowIconsPosition();
             UpdateMagicArrowBarStyle();
         }
 
@@ -651,7 +463,6 @@ namespace Fencing
             {
                 DestroyImmediate(transform.GetChild(i).gameObject);
             }
-            directionLabels.Clear();
 
             // 1. Процедурная графика колеса
             GameObject graphicObj = new GameObject("WheelMeshGraphic", typeof(RectTransform));
@@ -665,19 +476,17 @@ namespace Fencing
             wheelGraphic.BindWheel(wheel);
 
             // 2. Стрелки направлений прямо на лепестках колеса (чистый белый цвет)
-            CreateArrowIconsOnWheel();
 
             // 3. Пустая строка действий / стрелок над колесом (черный прямоугольник с белой обводкой)
             CreateMagicArrowBar();
 
-            if (activeSpell == null && fireSpell == null)
+            if (activeSpell == null)
             {
 #if UNITY_6000_0_OR_NEWER
                 activeSpell = FindAnyObjectByType<Magic.BaseMagicSpell>();
 #else
                 activeSpell = FindObjectOfType<Magic.BaseMagicSpell>();
 #endif
-                if (activeSpell is Magic.FireSpell fs) fireSpell = fs;
             }
             if (ActiveSpell != null)
             {
@@ -711,74 +520,13 @@ namespace Fencing
             dotImg.raycastTarget = false;
 
             // 4. Метки направлений вокруг колеса (отключены по умолчанию)
-            if (showDirectionLabels)
-            {
-                CreateDirectionLabels();
-            }
 
             if (wheel != null)
             {
-                HandleStanceChanged(wheel.CurrentStance);
+                RefreshWheelAppearance();
             }
         }
 
-        private void CreateArrowIconsOnWheel()
-        {
-            arrowIcons.Clear();
-            if (wheel == null || wheel.AttackSectors == null) return;
-
-            foreach (var sec in wheel.AttackSectors)
-            {
-                GameObject arrowObj = new GameObject($"Arrow_{sec.direction}", typeof(RectTransform), typeof(Image));
-                arrowObj.transform.SetParent(transform, false);
-
-                RectTransform rt = arrowObj.GetComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(arrowIconSize, arrowIconSize);
-
-                Image img = arrowObj.GetComponent<Image>();
-                img.sprite = GetArrowSprite(sec.direction);
-                img.color = Color.white; // Все стрелки чисто белые!
-                img.raycastTarget = false;
-
-                arrowIcons.Add(img);
-            }
-
-            UpdateArrowIconsPosition();
-        }
-
-        public void CreateRuneIconsOnWheel() => CreateArrowIconsOnWheel();
-
-        private void UpdateArrowIconsPosition()
-        {
-            if (wheel == null || wheel.AttackSectors == null) return;
-
-            if (arrowIcons.Count == 0)
-            {
-                foreach (var sec in wheel.AttackSectors)
-                {
-                    var t = transform.Find($"Arrow_{sec.direction}");
-                    if (t == null) t = transform.Find($"Rune_{sec.direction}");
-                    if (t != null)
-                    {
-                        var img = t.GetComponent<Image>();
-                        if (img != null) arrowIcons.Add(img);
-                    }
-                }
-            }
-
-            float iconRadius = uiRadius * 0.66f; // По центру между внутренней свободной зоной и внешним краем
-            for (int i = 0; i < wheel.AttackSectors.Count && i < arrowIcons.Count; i++)
-            {
-                if (arrowIcons[i] == null) continue;
-                AttackSector sec = wheel.AttackSectors[i];
-                float rad = sec.angleCenter * Mathf.Deg2Rad;
-                Vector2 pos = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * iconRadius;
-                arrowIcons[i].rectTransform.anchoredPosition = pos;
-                arrowIcons[i].rectTransform.sizeDelta = new Vector2(arrowIconSize, arrowIconSize);
-            }
-        }
-
-        public void UpdateRuneIconsPosition() => UpdateArrowIconsPosition();
 
         private void CreateMagicArrowBar()
         {
@@ -829,8 +577,7 @@ namespace Fencing
             // Значок / иконка заклинания слева сверху счётчика
             CreateSpellIconBadge(barObj.transform);
 
-            bool isMagic = (wheel != null && wheel.CurrentStance == StanceType.Magic);
-            magicArrowBar.gameObject.SetActive(ShouldShowMagicBar(isMagic));
+            magicArrowBar.gameObject.SetActive(ShouldShowMagicBar());
 
             if (ActiveSpell != null)
             {
@@ -1242,77 +989,10 @@ namespace Fencing
             {
                 wheelGraphic.UIRadius = uiRadius;
             }
-            UpdateLabelsPosition();
-            UpdateArrowIconsPosition();
             UpdateMagicArrowBarStyle();
             UpdateSpellIconBadgeLayout();
         }
 
-        private void CreateDirectionLabels()
-        {
-            if (wheel == null || wheel.AttackSectors == null) return;
-
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-            foreach (var sec in wheel.AttackSectors)
-            {
-                GameObject lblObj = new GameObject($"Label_{sec.direction}", typeof(RectTransform), typeof(Text), typeof(Outline));
-                lblObj.transform.SetParent(transform, false);
-
-                RectTransform rt = lblObj.GetComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(32f, 22f);
-
-                Text txt = lblObj.GetComponent<Text>();
-                txt.font = font;
-                txt.fontSize = 12;
-                txt.fontStyle = FontStyle.Bold;
-                txt.alignment = TextAnchor.MiddleCenter;
-                txt.raycastTarget = false;
-
-                Color runeColor = GetDirectionRuneColor(sec.direction);
-                txt.color = runeColor;
-                txt.text = GetDirectionAbbreviation(sec.direction);
-
-                // Контур для высокой читаемости
-                Outline outline = lblObj.GetComponent<Outline>();
-                outline.effectColor = new Color(0.03f, 0.04f, 0.08f, 0.95f);
-                outline.effectDistance = new Vector2(1.2f, -1.2f);
-
-                directionLabels.Add(txt);
-            }
-
-            UpdateLabelsPosition();
-        }
-
-        private static string GetDirectionAbbreviation(AttackDirection dir)
-        {
-            switch (dir)
-            {
-                case AttackDirection.UpRight:   return "UR";
-                case AttackDirection.Right:     return "R";
-                case AttackDirection.DownRight: return "DR";
-                case AttackDirection.DownLeft:  return "DL";
-                case AttackDirection.Left:      return "L";
-                case AttackDirection.UpLeft:    return "UL";
-                default:                        return "";
-            }
-        }
-
-        private void UpdateLabelsPosition()
-        {
-            if (wheel == null || wheel.AttackSectors == null) return;
-
-            float labelRadius = uiRadius + 22f;
-            for (int i = 0; i < wheel.AttackSectors.Count && i < directionLabels.Count; i++)
-            {
-                if (directionLabels[i] == null) continue;
-
-                AttackSector sec = wheel.AttackSectors[i];
-                float rad = sec.angleCenter * Mathf.Deg2Rad;
-                Vector2 pos = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * labelRadius;
-                directionLabels[i].rectTransform.anchoredPosition = pos;
-            }
-        }
 
         /// <summary>
         /// Возвращает текстовый символ стрелки для каждого направления.

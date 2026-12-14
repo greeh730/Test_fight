@@ -48,8 +48,6 @@ namespace Combat.Tutorial
         [Tooltip("Разрешены ли удары мечом (взмахи через колесо фехтования)")]
         [SerializeField] private bool allowSwordAttacks = true;
 
-        [Tooltip("Разрешено ли переключение стоек по Ctrl (стойка Архе)")]
-        [SerializeField] private bool allowStanceToggle = true;
 
         [Tooltip("Разрешен ли ввод рун и каст заклинаний Архе")]
         [SerializeField] private bool allowMagicCasting = true;
@@ -88,11 +86,6 @@ namespace Combat.Tutorial
             set { allowSwordAttacks = value; NotifyChanged(); }
         }
 
-        public bool AllowStanceToggle
-        {
-            get => allowStanceToggle;
-            set { allowStanceToggle = value; NotifyChanged(); }
-        }
 
         public bool AllowMagicCasting
         {
@@ -126,7 +119,6 @@ namespace Combat.Tutorial
         public bool CanJump => allowJump && !IsDialogueActive;
         public bool CanDash => allowDash && !IsDialogueActive;
         public bool CanSwordAttack => allowSwordAttacks && !IsDialogueActive;
-        public bool CanToggleStance => allowStanceToggle && !IsDialogueActive;
         public bool CanCastMagic => allowMagicCasting && !IsDialogueActive;
         public bool CanUseFocus => allowFocusMode && !IsDialogueActive;
         #endregion
@@ -179,7 +171,6 @@ namespace Combat.Tutorial
             allowJump = false;
             allowDash = false;
             allowSwordAttacks = false;
-            allowStanceToggle = false;
             allowMagicCasting = false;
             allowFocusMode = false;
             isImmortal = false;
@@ -197,7 +188,6 @@ namespace Combat.Tutorial
             allowJump = true;
             allowDash = true;
             allowSwordAttacks = true;
-            allowStanceToggle = false;
             allowMagicCasting = false;
             allowFocusMode = false;
             isImmortal = false;
@@ -215,7 +205,6 @@ namespace Combat.Tutorial
             allowJump = true;
             allowDash = true;
             allowSwordAttacks = true;
-            allowStanceToggle = true;
             allowMagicCasting = true;
             allowFocusMode = false;
             isImmortal = true; // Защита игрока от летального подрыва в обучении
@@ -233,7 +222,6 @@ namespace Combat.Tutorial
             allowJump = true;
             allowDash = true;
             allowSwordAttacks = true;
-            allowStanceToggle = false; // Магия Архе запрещена!
             allowMagicCasting = false;
             allowFocusMode = true;     // Режим фокуса разблокирован!
             isImmortal = true;         // Игрок бессмертен
@@ -251,7 +239,6 @@ namespace Combat.Tutorial
             allowJump = true;
             allowDash = true;
             allowSwordAttacks = true;
-            allowStanceToggle = true;
             allowMagicCasting = true;
             allowFocusMode = true;
             isImmortal = false;

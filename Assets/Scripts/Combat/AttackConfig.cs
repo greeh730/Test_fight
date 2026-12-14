@@ -80,6 +80,7 @@ namespace Combat
         public float lungeForce = 4.0f;
 
         [NonSerialized] public GameObject attacker;
+        [NonSerialized] public float? staggerDamage;
 
         public AttackConfig() { }
 
@@ -118,7 +119,8 @@ namespace Combat
                 lungeForce
             )
             {
-                attacker = this.attacker
+                attacker = this.attacker,
+                staggerDamage = this.staggerDamage
             };
         }
 
@@ -140,7 +142,8 @@ namespace Combat
                 lungeForce
             )
             {
-                attacker = this.attacker
+                attacker = this.attacker,
+                staggerDamage = this.staggerDamage * dmgMult
             };
         }
     }

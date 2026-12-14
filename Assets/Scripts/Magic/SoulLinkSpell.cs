@@ -14,9 +14,7 @@ using UnityEngine.InputSystem;
 namespace Magic
 {
     /// <summary>
-    /// Заклинание категории Контроль: "Связь душ" (комбинация E Q R + ПКМ).
-    /// После подтверждения на ПКМ замедляет время и позволяет выбрать ЛКМ двух противников,
-    /// связывая их нитью: любой урон и отталкивание, нанесённые одному, передаются второму.
+    /// R открывает выбор целей. ЛКМ связывает каждого следующего врага с первым.
     /// </summary>
     [DisallowMultipleComponent]
     public class SoulLinkSpell : BaseMagicSpell
@@ -30,20 +28,20 @@ namespace Magic
         }
 
         [Header("--- Настройки заклинания Связь душ ---")]
-        [Tooltip("Замедление времени во время выбора двух целей")]
+        [Tooltip("Замедление времени во время выбора целей")]
         [Range(0.05f, 0.5f)]
         [SerializeField] private float selectionTimeScale = 0.15f;
 
-        [Tooltip("Максимальное время (в секундах реального времени) на выбор двух целей")]
+        [Tooltip("Время расхода одной ячейки во время выбора целей, в реальных секундах")]
         [Min(1f)]
         [SerializeField] private float maxSelectionDuration = 7.0f;
 
         [Tooltip("Длительность связи между противниками в секундах (<= 0 — пока один не погибнет)")]
         [SerializeField] private float linkDuration = 12.0f;
 
-        [Tooltip("Максимальное число одновременных связей")]
-        [Min(1)]
-        [SerializeField] private int maxActiveLinks = 1;
+        private readonly HashSet<ICombatEntity2D> selectedTargets = new HashSet<ICombatEntity2D>();
+        private float drainedCellFraction;
+        private int selectionEndedFrame = -1;
 
         [Tooltip("Разрешить выбирать тренировочные манекены в качестве целей")]
         [SerializeField] private bool allowDummyTargets = true;
@@ -122,7 +120,7 @@ namespace Magic
         {
             spellName = "Связь душ";
             category = MagicCategory.Control;
-            comboSequence = new MagicRuneKey[] { MagicRuneKey.E, MagicRuneKey.Q, MagicRuneKey.R };
+            comboSequence = System.Array.Empty<MagicRuneKey>();
             borderColor = MagicCategoryUtility.GetCardBorderColor(MagicCategory.Control);
             arrowColor = MagicCategoryUtility.GetCardAccentColor(MagicCategory.Control);
             fillColor = MagicCategoryUtility.GetCardFillColor(MagicCategory.Control);
@@ -136,8 +134,20 @@ namespace Magic
             spellIcon = _cachedIcon;
         }
 
+        public override int GetEffectiveCellCost() => 0; // Оплата постепенно во время выбора.
+
         public override bool CanCastNow(out string failReason)
         {
+            if (!Combat.Props.SoulLinkUnlockPickup.IsUnlocked && gameObject.scene.name != "VisualTestScene")
+            {
+                failReason = "Связывание ещё не открыто";
+                return false;
+            }
+            if (!FocusManager.Instance.HasCells(1))
+            {
+                failReason = "Нужна одна ячейка Архе";
+                return false;
+            }
             List<ICombatEntity2D> found = CollectLivingTargets();
             if (found.Count < 2)
             {
@@ -180,6 +190,7 @@ namespace Magic
             ActiveInstance = this;
             _firstTarget = null;
             _lastHoveredTarget = null;
+            drainedCellFraction = 0f;
             _selectionStartTime = Time.unscaledTime;
 
             Time.timeScale = selectionTimeScale;
@@ -187,7 +198,7 @@ namespace Magic
 
             Cursor.visible = true;
             BuildCandidateMarkers(targets);
-            UpdatePromptText("СВЯЗЬ ДУШ  •  ЛКМ: выберите 1-го врага  •  ПКМ / Esc: отмена");
+            UpdatePromptText("СВЯЗЬ ДУШ  •  ЛКМ: выберите 1-го врага  •  R / ПКМ / Esc: закончить");
 
             if (_overlayCanvasObj != null) _overlayCanvasObj.SetActive(true);
             MagicFeedbackVfx.PlaySoulLinkOpen();
@@ -207,9 +218,13 @@ namespace Magic
             }
 
             float selectionElapsed = Time.unscaledTime - _selectionStartTime;
-            if (selectionElapsed > maxSelectionDuration)
+            float fraction = Mathf.Clamp01(selectionElapsed / Mathf.Max(0.1f, maxSelectionDuration));
+            var focus = FocusManager.Instance;
+            focus.ConsumeFocus((fraction - drainedCellFraction) * focus.UnitsPerCell);
+            drainedCellFraction = fraction;
+            if (fraction >= 1f || focus.focusPercent <= 0f)
             {
-                CancelTargetSelection();
+                EndTargetSelectionRestoreTime();
                 return;
             }
 
@@ -225,11 +240,17 @@ namespace Magic
                 }
             }
 
-            bool cancelPressed = ReadEscapeDown() ||
+            bool cancelPressed = DirectKeyPressed() || ReadEscapeDown() ||
                                  (selectionElapsed >= cancelRmbGracePeriod && ReadRmbDown());
             if (cancelPressed)
             {
-                CancelTargetSelection();
+                EndTargetSelectionRestoreTime();
+                return;
+            }
+
+            if (_firstTarget != null && (!(_firstTarget as UnityEngine.Object) || _firstTarget.IsDead))
+            {
+                EndTargetSelectionRestoreTime();
                 return;
             }
 
@@ -257,8 +278,9 @@ namespace Magic
                 if (_firstTarget == null)
                 {
                     _firstTarget = hovered;
+                    selectedTargets.Add(hovered);
                     _lastHoveredTarget = null;
-                    UpdatePromptText("СВЯЗЬ ДУШ  •  ЛКМ: выберите 2-го врага  •  ПКМ / Esc: отмена");
+                    UpdatePromptText("СВЯЗЬ ДУШ  •  ЛКМ: добавить врага  •  R / ПКМ / Esc: закончить");
                     Vector3 pos1 = SoulLinkTether.GetEntityCenter(_firstTarget);
                     Color goldMagenta = new Color(1f, 0.58f, 0.94f, 0.95f);
                     MagicFeedbackVfx.PlaySoulLinkPickFirst();
@@ -279,11 +301,11 @@ namespace Magic
                 {
                     ICombatEntity2D first = _firstTarget;
                     ICombatEntity2D second = hovered;
-                    EndTargetSelectionRestoreTime();
 
-                    SoulLinkTether tether = SoulLinkTether.Create(first, second, linkDuration, maxActiveLinks);
+                    SoulLinkTether tether = SoulLinkTether.Create(first, second, linkDuration, 0);
                     if (tether != null)
                     {
+                        selectedTargets.Add(second);
                         Vector3 pos1 = SoulLinkTether.GetEntityCenter(first);
                         Vector3 pos2 = SoulLinkTether.GetEntityCenter(second);
                         Vector3 mid = (pos1 + pos2) * 0.5f;
@@ -302,6 +324,43 @@ namespace Magic
             }
         }
 
+        internal static bool DirectKeyPressed()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            return keyboard != null && keyboard.rKey.wasPressedThisFrame &&
+                !keyboard.leftCtrlKey.isPressed && !keyboard.rightCtrlKey.isPressed;
+        }
+
+        private bool showUnlockHint;
+        private GUIStyle unlockHintStyle;
+
+        public void ShowUnlockHint() => showUnlockHint = true;
+
+        private void OnGUI()
+        {
+            if (showUnlockHint) EtherealSpell.DrawAbilityKeyHint(this, "R", ref unlockHintStyle);
+        }
+
+        private void LateUpdate()
+        {
+            if (selectionEndedFrame == Time.frameCount || !DirectKeyPressed() || IsSelectingTargets || EtherealSpell.IsPlayerEthereal ||
+                (!Combat.Props.SoulLinkUnlockPickup.IsUnlocked && gameObject.scene.name != "VisualTestScene") ||
+                !_playerHealth || _playerHealth.IsDead || Time.timeScale <= 0f || PauseMenuController.IsGamePaused ||
+                Combat.Dialogue.DialogueManager.Instance?.IsDialogueActive == true ||
+                !TryGetComponent<PlayerController2D>(out var controller) || !controller.isActiveAndEnabled ||
+                FocusManager.Instance.isFocusActive) return;
+
+            showUnlockHint = false;
+
+            if (!CanCastNow(out string reason))
+            {
+                CombatFloatingText.Spawn(transform.position + Vector3.up * 1.4f, reason, borderColor, 0.95f);
+                return;
+            }
+
+            TryExecuteComboSuccess();
+        }
+
         public void CancelTargetSelection()
         {
             if (!IsSelectingTargets) return;
@@ -312,6 +371,8 @@ namespace Magic
 
         private void EndTargetSelectionRestoreTime()
         {
+            selectionEndedFrame = Time.frameCount;
+            selectedTargets.Clear();
             IsSelectingTargets = false;
             _firstTarget = null;
             _lastHoveredTarget = null;
@@ -413,7 +474,7 @@ namespace Magic
             {
                 CandidateMarker c = _candidates[i];
                 if (c.entity == null || c.entity.IsDead || c.entity.gameObject == null || !c.entity.gameObject.activeInHierarchy) continue;
-                if (_firstTarget != null && ReferenceEquals(c.entity, _firstTarget)) continue;
+                if (selectedTargets.Contains(c.entity)) continue;
 
                 if (c.collider != null && c.collider.OverlapPoint(worldPos))
                 {
@@ -447,7 +508,7 @@ namespace Magic
                 c.markerObj.transform.position = Vector3.zero;
                 c.markerObj.transform.localScale = Vector3.one;
 
-                bool isFirst = _firstTarget != null && ReferenceEquals(c.entity, _firstTarget);
+                bool isFirst = selectedTargets.Contains(c.entity);
                 bool isHovered = hovered != null && ReferenceEquals(c.entity, hovered);
 
                 if (isFirst)
@@ -751,10 +812,7 @@ namespace Magic
         {
             base.OnValidate();
             category = MagicCategory.Control;
-            if (comboSequence == null || comboSequence.Length == 0)
-            {
-                comboSequence = new MagicRuneKey[] { MagicRuneKey.E, MagicRuneKey.Q, MagicRuneKey.R };
-            }
+            comboSequence = System.Array.Empty<MagicRuneKey>();
             EnsureIcon();
         }
 

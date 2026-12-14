@@ -85,9 +85,6 @@ namespace Magic
 
         private AudioSource _audioSource;
         private float _lastTransferSoundTime = -10f;
-        private float _lastSlipSoundTime = -10f;
-        private float _lastParkourSoundTime = -10f;
-        private float _lastBufferFullSoundTime = -10f;
 
         private readonly List<ActiveRing> _rings = new List<ActiveRing>();
         private readonly List<ActiveParticle> _particles = new List<ActiveParticle>();
@@ -121,29 +118,6 @@ namespace Magic
         private static AudioClip _clipSoulLinkCancel;
         private static AudioClip _clipSoulLinkTransfer;
         private static AudioClip _clipSoulLinkBreak;
-        private static AudioClip _clipKunaiThrow;
-        private static AudioClip _clipKunaiStickEnemy;
-        private static AudioClip _clipKunaiStickWall;
-        private static AudioClip _clipKunaiRushStart;
-        private static AudioClip _clipKunaiSlip;
-        private static AudioClip _clipKunaiParkour;
-        private static AudioClip _clipKunaiBuffer1;
-        private static AudioClip _clipKunaiBuffer2;
-        private static AudioClip _clipKunaiBufferFull;
-        private static AudioClip _clipKunaiArrivalEnemy;
-        private static AudioClip _clipKunaiArrivalWall;
-        private static AudioClip _clipKunaiAccelSlash;
-        private static AudioClip _clipAnchorPlace;
-        private static AudioClip _clipAnchorRecallStart;
-        private static AudioClip _clipAnchorArrive;
-        private static AudioClip _clipAnchorShatter;
-        private static AudioClip _clipAnchorExpire;
-        private static AudioClip _clipThreadThrow;
-        private static AudioClip _clipThreadPierce;
-        private static AudioClip _clipThreadGrab;
-        private static AudioClip _clipThreadTensionTick;
-        private static AudioClip _clipThreadYankSnap;
-        private static AudioClip _clipThreadSlack;
 
         public static Sprite GetCircleSprite()
         {
@@ -776,168 +750,6 @@ namespace Magic
         {
             if (_clipSoulLinkBreak == null) _clipSoulLinkBreak = BuildSweepClip("SFX_SoulLinkBreak", 0.24f, 640f, 190f, 0.28f, false);
             PlayOneShot(_clipSoulLinkBreak, 0.55f, 1.0f);
-        }
-
-        public static void PlayKunaiThrow()
-        {
-            if (_clipKunaiThrow == null) _clipKunaiThrow = BuildSweepClip("SFX_KunaiThrow", 0.14f, 1150f, 420f, 0.30f, true);
-            PlayOneShot(_clipKunaiThrow, 0.58f, UnityEngine.Random.Range(0.97f, 1.05f));
-        }
-
-        public static void PlayKunaiStick(bool inEnemy)
-        {
-            if (inEnemy)
-            {
-                if (_clipKunaiStickEnemy == null) _clipKunaiStickEnemy = BuildChimeClip("SFX_KunaiStickEnemy", 0.18f, 820f, 1230f, 0.32f);
-                PlayOneShot(_clipKunaiStickEnemy, 0.65f, 1.0f);
-            }
-            else
-            {
-                if (_clipKunaiStickWall == null) _clipKunaiStickWall = BuildChimeClip("SFX_KunaiStickWall", 0.13f, 520f, 780f, 0.28f);
-                PlayOneShot(_clipKunaiStickWall, 0.55f, 1.0f);
-            }
-        }
-
-        public static void PlayKunaiRushStart()
-        {
-            if (_clipKunaiRushStart == null) _clipKunaiRushStart = BuildSweepClip("SFX_KunaiRushStart", 0.26f, 280f, 920f, 0.32f, true);
-            PlayOneShot(_clipKunaiRushStart, 0.66f, 1.0f);
-        }
-
-        public static void PlayKunaiEnemySlip()
-        {
-            var inst = GetOrCreate();
-            if (inst == null) return;
-            if (Time.unscaledTime - inst._lastSlipSoundTime < 0.10f) return;
-            inst._lastSlipSoundTime = Time.unscaledTime;
-
-            if (_clipKunaiSlip == null) _clipKunaiSlip = BuildSweepClip("SFX_KunaiSlip", 0.11f, 680f, 1180f, 0.26f, true);
-            PlayOneShot(_clipKunaiSlip, 0.50f, UnityEngine.Random.Range(0.95f, 1.08f));
-        }
-
-        public static void PlayKunaiParkourStep()
-        {
-            var inst = GetOrCreate();
-            if (inst == null) return;
-            if (Time.unscaledTime - inst._lastParkourSoundTime < 0.10f) return;
-            inst._lastParkourSoundTime = Time.unscaledTime;
-
-            if (_clipKunaiParkour == null) _clipKunaiParkour = BuildSweepClip("SFX_KunaiParkour", 0.09f, 420f, 780f, 0.24f, false);
-            PlayOneShot(_clipKunaiParkour, 0.46f, UnityEngine.Random.Range(0.95f, 1.06f));
-        }
-
-        public static void PlayKunaiBufferCharge(int stackCount, int maxStacks)
-        {
-            if (stackCount >= maxStacks)
-            {
-                if (_clipKunaiBuffer2 == null) _clipKunaiBuffer2 = BuildLockChordClip("SFX_KunaiBufferMax", 0.28f, 880f, 1320f, 1760f);
-                PlayOneShot(_clipKunaiBuffer2, 0.68f, 1.0f);
-            }
-            else
-            {
-                if (_clipKunaiBuffer1 == null) _clipKunaiBuffer1 = BuildChimeClip("SFX_KunaiBuffer1", 0.16f, 660f, 990f, 0.30f);
-                PlayOneShot(_clipKunaiBuffer1, 0.58f, 1.0f);
-            }
-        }
-
-        public static void PlayKunaiBufferFull()
-        {
-            var inst = GetOrCreate();
-            if (inst == null) return;
-            if (Time.unscaledTime - inst._lastBufferFullSoundTime < 0.22f) return;
-            inst._lastBufferFullSoundTime = Time.unscaledTime;
-
-            if (_clipKunaiBufferFull == null) _clipKunaiBufferFull = BuildSweepClip("SFX_KunaiBufferFull", 0.09f, 380f, 300f, 0.20f, false);
-            PlayOneShot(_clipKunaiBufferFull, 0.38f, 1.0f);
-        }
-
-        public static void PlayKunaiArrivalImpact(bool isEnemy)
-        {
-            if (isEnemy)
-            {
-                if (_clipKunaiArrivalEnemy == null) _clipKunaiArrivalEnemy = BuildLockChordClip("SFX_KunaiArrivalEnemy", 0.24f, 520f, 780f, 1040f);
-                PlayOneShot(_clipKunaiArrivalEnemy, 0.72f, 1.0f);
-            }
-            else
-            {
-                if (_clipKunaiArrivalWall == null) _clipKunaiArrivalWall = BuildChimeClip("SFX_KunaiArrivalWall", 0.15f, 620f, 930f, 0.26f);
-                PlayOneShot(_clipKunaiArrivalWall, 0.52f, 1.0f);
-            }
-        }
-
-        public static void PlayKunaiAcceleratedSlash(int hitNumber)
-        {
-            if (_clipKunaiAccelSlash == null) _clipKunaiAccelSlash = BuildSweepClip("SFX_KunaiAccelSlash", 0.14f, 1280f, 460f, 0.32f, true);
-            float pitch = hitNumber >= 2 ? 1.14f : 1.0f;
-            PlayOneShot(_clipKunaiAccelSlash, 0.68f, pitch);
-        }
-
-        public static void PlayAnchorPlace()
-        {
-            if (_clipAnchorPlace == null) _clipAnchorPlace = BuildChimeClip("SFX_AnchorPlace", 0.24f, 620f, 930f, 0.30f);
-            PlayOneShot(_clipAnchorPlace, 0.66f, 1.0f);
-        }
-
-        public static void PlayAnchorRecallStart()
-        {
-            if (_clipAnchorRecallStart == null) _clipAnchorRecallStart = BuildSweepClip("SFX_AnchorRecallStart", 0.26f, 320f, 960f, 0.32f, true);
-            PlayOneShot(_clipAnchorRecallStart, 0.70f, 1.0f);
-        }
-
-        public static void PlayAnchorArrive()
-        {
-            if (_clipAnchorArrive == null) _clipAnchorArrive = BuildLockChordClip("SFX_AnchorArrive", 0.22f, 587.33f, 880f, 1174.66f);
-            PlayOneShot(_clipAnchorArrive, 0.64f, 1.0f);
-        }
-
-        public static void PlayAnchorShatter()
-        {
-            if (_clipAnchorShatter == null) _clipAnchorShatter = BuildSweepClip("SFX_AnchorShatter", 0.26f, 740f, 150f, 0.34f, false);
-            PlayOneShot(_clipAnchorShatter, 0.72f, 1.0f);
-        }
-
-        public static void PlayAnchorExpire()
-        {
-            if (_clipAnchorExpire == null) _clipAnchorExpire = BuildSweepClip("SFX_AnchorExpire", 0.18f, 440f, 260f, 0.22f, false);
-            PlayOneShot(_clipAnchorExpire, 0.45f, 1.0f);
-        }
-
-        public static void PlayThreadThrow()
-        {
-            if (_clipThreadThrow == null) _clipThreadThrow = BuildSweepClip("SFX_ThreadThrow", 0.15f, 960f, 520f, 0.28f, true);
-            PlayOneShot(_clipThreadThrow, 0.58f, UnityEngine.Random.Range(0.97f, 1.04f));
-        }
-
-        public static void PlayThreadPierce(int pierceCount)
-        {
-            if (_clipThreadPierce == null) _clipThreadPierce = BuildChimeClip("SFX_ThreadPierce", 0.14f, 720f, 1080f, 0.28f);
-            float pitch = Mathf.Clamp(1.0f + 0.08f * Mathf.Max(0, pierceCount - 1), 0.9f, 1.6f);
-            PlayOneShot(_clipThreadPierce, 0.62f, pitch);
-        }
-
-        public static void PlayThreadGrab()
-        {
-            if (_clipThreadGrab == null) _clipThreadGrab = BuildSweepClip("SFX_ThreadGrab", 0.12f, 360f, 580f, 0.28f, false);
-            PlayOneShot(_clipThreadGrab, 0.58f, 1.0f);
-        }
-
-        public static void PlayThreadTensionTick(float tension01)
-        {
-            if (_clipThreadTensionTick == null) _clipThreadTensionTick = BuildChimeClip("SFX_ThreadTensionTick", 0.09f, 520f, 780f, 0.24f);
-            float pitch = Mathf.Lerp(0.95f, 1.38f, Mathf.Clamp01(tension01));
-            PlayOneShot(_clipThreadTensionTick, 0.52f, pitch);
-        }
-
-        public static void PlayThreadYankSnap()
-        {
-            if (_clipThreadYankSnap == null) _clipThreadYankSnap = BuildLockChordClip("SFX_ThreadYankSnap", 0.26f, 440f, 660f, 1100f);
-            PlayOneShot(_clipThreadYankSnap, 0.74f, 1.0f);
-        }
-
-        public static void PlayThreadSlack()
-        {
-            if (_clipThreadSlack == null) _clipThreadSlack = BuildSweepClip("SFX_ThreadSlack", 0.10f, 420f, 240f, 0.20f, false);
-            PlayOneShot(_clipThreadSlack, 0.44f, 1.0f);
         }
 
         private static void PlayOneShot(AudioClip clip, float baseVolume, float pitch)

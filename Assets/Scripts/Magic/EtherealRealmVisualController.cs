@@ -687,32 +687,11 @@ namespace Magic
                 return arrow.transform;
             }
 
-            var fireball = t.GetComponentInParent<FireballProjectile>();
-            if (fireball != null)
-            {
-                kind = PrimitiveKind.Projectile;
-                return fireball.transform;
-            }
-
-            var kunai = t.GetComponentInParent<KunaiProjectile>();
-            if (kunai != null)
-            {
-                kind = PrimitiveKind.Projectile;
-                return kunai.transform;
-            }
-
             var trap = t.GetComponentInParent<CombatTrap2D>();
             if (trap != null)
             {
                 kind = PrimitiveKind.Hazard;
                 return trap.transform;
-            }
-
-            var hazard = t.GetComponentInParent<ArenaHazard2D>();
-            if (hazard != null)
-            {
-                kind = PrimitiveKind.Hazard;
-                return hazard.transform;
             }
 
             var arche = t.GetComponentInParent<ArcheParticlePickup>();

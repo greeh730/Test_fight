@@ -173,8 +173,6 @@ namespace Fencing
                     case AttackDirection.DownRight: zRotation = -tiltAngle; break;
                     case AttackDirection.UpLeft:    zRotation = -tiltAngle; break;
                     case AttackDirection.DownLeft:  zRotation = tiltAngle; break;
-                    case AttackDirection.Up:        zRotation = tiltAngle * 2f; break;
-                    case AttackDirection.Down:      zRotation = -tiltAngle * 2f; break;
                     default: zRotation = 0f; break;
                 }
             }
@@ -208,14 +206,12 @@ namespace Fencing
 
             switch (direction)
             {
-                case AttackDirection.Up:
                 case AttackDirection.UpRight:
                 case AttackDirection.UpLeft:
                     isHigh = true;
                     if (HasValidSprites(highSlashFrames)) return highSlashFrames;
                     break;
 
-                case AttackDirection.Down:
                 case AttackDirection.DownRight:
                 case AttackDirection.DownLeft:
                     isLow = true;

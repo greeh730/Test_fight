@@ -29,10 +29,8 @@ namespace Magic
 
         [Header("--- Категория и ввод (Колёсико + Q/E/R + ПКМ) ---")]
         [Tooltip("Текущая выбранная категория магии")]
-        [SerializeField] private MagicCategory currentCategory = MagicCategory.Damage;
+        [SerializeField] private MagicCategory currentCategory = MagicCategory.Control;
 
-        [Tooltip("Требовать ли переключение в стойку Магии (Ctrl), чтобы применять заклинания на ПКМ")]
-        [SerializeField] private bool requireMagicStance = false;
 
         [Tooltip("Максимальная длина буфера комбинации (Q/E/R)")]
         [Range(1, 6)]
@@ -97,9 +95,8 @@ namespace Magic
         public event Action<BaseMagicSpell, string> OnSpellCastFailed;
 
         #region Properties
-        public bool RequireMagicStance { get => requireMagicStance; set => requireMagicStance = value; }
         public bool HasPendingComboInput => currentInputBuffer != null && currentInputBuffer.Count > 0;
-        public bool ShouldBlockFocusRMB() => HasPendingComboInput || Time.unscaledTime < _blockFocusUntilTime || EtherealSpell.IsPlayerEthereal || SoulLinkSpell.IsSelectingTargets || AnchorRecallSpell.IsPlayerRecalling || ThreadPullSpell.IsPreparingYank;
+        public bool ShouldBlockFocusRMB() => HasPendingComboInput || Time.unscaledTime < _blockFocusUntilTime || EtherealSpell.IsPlayerEthereal || SoulLinkSpell.IsSelectingTargets;
         public MagicCategory CurrentCategory => currentCategory;
         public IReadOnlyList<MagicRuneKey> CurrentInputBuffer => currentInputBuffer;
         public bool IsLockedOut => isLockedOut;
@@ -240,6 +237,17 @@ namespace Magic
             }
             else
             {
+                if (GetPrimarySpellForCategory(currentCategory) == null && availableSpells != null)
+                {
+                    for (int i = 0; i < availableSpells.Count; i++)
+                    {
+                        if (availableSpells[i] != null)
+                        {
+                            currentCategory = availableSpells[i].Category;
+                            break;
+                        }
+                    }
+                }
                 SelectCategory(currentCategory, forceNotify: true);
             }
         }
@@ -274,12 +282,6 @@ namespace Magic
             if (_playerHealth != null && _playerHealth.IsDead) return;
             if (FocusManager.Instance != null && FocusManager.Instance.isFocusActive) return;
             if (SoulLinkSpell.IsSelectingTargets) return;
-            if (ThreadPullSpell.IsPreparingYank) return;
-            if (AnchorRecallSpell.IsPlayerRecalling)
-            {
-                if (currentInputBuffer.Count > 0) ClearInputBuffer();
-                return;
-            }
 
             if (PlayerCapabilityController.Instance != null && !PlayerCapabilityController.Instance.CanCastMagic)
             {
@@ -287,11 +289,6 @@ namespace Magic
                 return;
             }
 
-            if (requireMagicStance && wheel != null && wheel.CurrentStance != StanceType.Magic)
-            {
-                if (currentInputBuffer.Count > 0) ClearInputBuffer();
-                return;
-            }
 
             // 1. Выбор категории колёсиком мыши (вверх/вниз)
             float scrollDelta = ReadMouseScrollDelta();
@@ -313,6 +310,14 @@ namespace Magic
             // 2. Ввод рун Q / E / R
             if (ReadRuneInput(out MagicRuneKey pressedRune))
             {
+                if ((pressedRune == MagicRuneKey.Q && EtherealSpell.DirectKeyPressed() &&
+                     TryGetComponent<EtherealSpell>(out var astral) && astral.CanCastNow(out _)) ||
+                    (pressedRune == MagicRuneKey.R && (Combat.Props.SoulLinkUnlockPickup.IsUnlocked ||
+                     gameObject.scene.name == "VisualTestScene")))
+                {
+                    ClearInputBuffer();
+                    return;
+                }
                 AppendRuneToBuffer(pressedRune);
             }
 
@@ -332,13 +337,27 @@ namespace Magic
         public void SelectNextCategory()
         {
             if (lockSpellRotation && lockedSpell != null) return;
-            SelectCategory(MagicCategoryUtility.Next(currentCategory));
+            SelectCategory(GetAdjacentAvailableCategory(currentCategory, +1));
         }
 
         public void SelectPreviousCategory()
         {
             if (lockSpellRotation && lockedSpell != null) return;
-            SelectCategory(MagicCategoryUtility.Previous(currentCategory));
+            SelectCategory(GetAdjacentAvailableCategory(currentCategory, -1));
+        }
+
+        public MagicCategory GetAdjacentAvailableCategory(MagicCategory from, int step)
+        {
+            MagicCategory candidate = from;
+            for (int i = 0; i < 4; i++)
+            {
+                candidate = step >= 0 ? MagicCategoryUtility.Next(candidate) : MagicCategoryUtility.Previous(candidate);
+                if (GetPrimarySpellForCategory(candidate) != null)
+                {
+                    return candidate;
+                }
+            }
+            return step >= 0 ? MagicCategoryUtility.Next(from) : MagicCategoryUtility.Previous(from);
         }
 
         public void SelectCategory(MagicCategory newCategory, bool forceNotify = false)
@@ -474,38 +493,10 @@ namespace Magic
 
         private void ConfirmComboOnRMB()
         {
-            if (AnchorRecallSpell.IsPlayerRecalling)
-            {
-                ClearInputBuffer();
-                return;
-            }
             if (_castCooldownTimer > 0f || isLockedOut) return;
-
-            if (currentInputBuffer.Count == 1 &&
-                currentInputBuffer[0] == MagicRuneKey.R &&
-                ThreadPullSpell.ActiveInstance != null &&
-                ThreadPullSpell.ActiveInstance.CanBeginYank())
-            {
-                _blockFocusUntilTime = Time.unscaledTime + 0.35f;
-                currentInputBuffer.Clear();
-                OnInputBufferChanged?.Invoke(currentInputBuffer);
-                ThreadPullSpell.ActiveInstance.BeginYankHold();
-                if (wheelUI != null)
-                {
-                    wheelUI.FlashComboResult(true);
-                }
-                RefreshAllVisuals();
-                return;
-            }
 
             if (currentInputBuffer.Count == 0)
             {
-                if (EtherealSpell.IsPlayerEthereal &&
-                    EtherealSpell.ActiveInstance != null &&
-                    EtherealSpell.ActiveInstance.TryEarlyExitOnRMB())
-                {
-                    _blockFocusUntilTime = Time.unscaledTime + 0.25f;
-                }
                 return;
             }
 
@@ -625,11 +616,12 @@ namespace Magic
         public void DiscoverSpellsOnPlayer()
         {
             if (availableSpells == null) availableSpells = new List<BaseMagicSpell>();
+            availableSpells.RemoveAll(spell => spell is EtherealSpell or SoulLinkSpell);
 
             var found = GetComponents<BaseMagicSpell>();
             foreach (var sp in found)
             {
-                if (sp != null && !availableSpells.Contains(sp))
+                if (sp != null && sp is not (EtherealSpell or SoulLinkSpell) && !availableSpells.Contains(sp))
                 {
                     availableSpells.Add(sp);
                 }
@@ -646,47 +638,7 @@ namespace Magic
 
             if (Application.isPlaying && GetComponent<EtherealSpell>() == null)
             {
-                var ethereal = gameObject.AddComponent<EtherealSpell>();
-                if (ethereal != null && !availableSpells.Contains(ethereal))
-                {
-                    availableSpells.Add(ethereal);
-                }
-            }
-
-            if (Application.isPlaying && GetComponent<SoulLinkSpell>() == null)
-            {
-                var soulLink = gameObject.AddComponent<SoulLinkSpell>();
-                if (soulLink != null && !availableSpells.Contains(soulLink))
-                {
-                    availableSpells.Add(soulLink);
-                }
-            }
-
-            if (Application.isPlaying && GetComponent<KunaiSpell>() == null)
-            {
-                var kunai = gameObject.AddComponent<KunaiSpell>();
-                if (kunai != null && !availableSpells.Contains(kunai))
-                {
-                    availableSpells.Add(kunai);
-                }
-            }
-
-            if (Application.isPlaying && GetComponent<AnchorRecallSpell>() == null)
-            {
-                var anchor = gameObject.AddComponent<AnchorRecallSpell>();
-                if (anchor != null && !availableSpells.Contains(anchor))
-                {
-                    availableSpells.Add(anchor);
-                }
-            }
-
-            if (Application.isPlaying && GetComponent<ThreadPullSpell>() == null)
-            {
-                var threadPull = gameObject.AddComponent<ThreadPullSpell>();
-                if (threadPull != null && !availableSpells.Contains(threadPull))
-                {
-                    availableSpells.Add(threadPull);
-                }
+                gameObject.AddComponent<EtherealSpell>();
             }
 
             if (Application.isPlaying && cardVisual == null)

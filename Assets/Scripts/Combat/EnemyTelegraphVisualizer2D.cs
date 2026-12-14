@@ -95,7 +95,7 @@ namespace Combat
         /// <summary>
         /// Отображает предупреждающий индикатор замаха (и прямоугольник, если включено в инспекторе)
         /// </summary>
-        public void ShowTelegraph(Vector2 center, Vector2 size, float pulseFactor = 1f)
+        public void ShowTelegraph(Vector2 center, Vector2 size, float pulseFactor = 1f, CombatZone zone = CombatZone.High)
         {
             if (showHitboxRectangles)
             {
@@ -124,6 +124,12 @@ namespace Combat
                 _alertObj.SetActive(showAlertIndicator);
                 if (showAlertIndicator)
                 {
+                    _alertText.color = zone switch
+                    {
+                        CombatZone.Low => new Color(0.2f, 0.5f, 1f),
+                        CombatZone.Mid => Color.yellow,
+                        _ => alertColor
+                    };
                     float scale = Mathf.Lerp(1.0f, 1.35f, pulseFactor);
                     _alertObj.transform.localScale = new Vector3(scale, scale, 1f);
                 }

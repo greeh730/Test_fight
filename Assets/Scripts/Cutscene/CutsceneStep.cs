@@ -21,7 +21,15 @@ namespace Combat.Cutscene
         UnityEventAction = 9,
         CameraRotate = 10,
         SpawnPrefab = 11,
-        JoJoOverlay = 12
+        JoJoOverlay = 12,
+        ShowActor = 13,
+        HideActor = 14,
+        KillActor = 15,
+        RobertLightning = 16,
+        DramaturgLightning = 17,
+        BarrelDrop = 18,
+        SoulLink = 19,
+        LevitateBarrelAttack = 20
     }
 
     /// <summary>
@@ -42,6 +50,7 @@ namespace Combat.Cutscene
         public Vector2 cameraFallbackPos;
         public bool changeOrthoSize = true;
         public float targetOrthoSize = 5.5f;
+        [Min(0f)] public float minimumCameraWidth;
         public AnimationCurve easeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
         // CameraShake
@@ -53,6 +62,11 @@ namespace Combat.Cutscene
         // Actor targeting (MoveActor / FaceDirection / PlayAnimation)
         public bool usePlayerAsActor = false;
         public Transform actor;
+        public Transform lightningCaster;
+        public List<EnemyAIController2D> lightningTargets = new List<EnemyAIController2D>();
+        public EnemyAIController2D dramaturgLightningTarget;
+        public bool placeActorOnShow;
+        public Transform appearancePoint;
 
         // MoveActor
         public Transform moveTargetPoint;
@@ -77,6 +91,13 @@ namespace Combat.Cutscene
         // UnityEventAction
         public UnityEvent onExecute;
 
+        public Rigidbody2D fallingBarrel;
+        public UnityEngine.Tilemaps.Tilemap breakableFloor;
+        public Vector3Int[] breakableFloorCells;
+        public float barrelPushSpeed = 2.6f;
+        public EnemyAIController2D linkedEnemy;
+        public EnemyAIController2D secondLinkedEnemy;
+
         // CameraRotate (переворот камеры/комнаты и игрока)
         public float targetRotationZ = 180f;
         public float zoomPulseAmount = 1.1f;
@@ -87,6 +108,9 @@ namespace Combat.Cutscene
         public Transform spawnPoint;
         public Vector2 spawnFallbackPos;
         public float spawnDestroyAfter = 3f;
+        public Vector2 spawnFlightOffset;
+        [Min(0f)] public float spawnFlightDuration;
+        [Min(0f)] public float spawnFlightArcHeight;
 
         // JoJoOverlay (парящие символы)
         public bool showJoJoOverlay = true;

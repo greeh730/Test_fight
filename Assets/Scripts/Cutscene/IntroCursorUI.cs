@@ -41,6 +41,7 @@ namespace Combat.Cutscene
         private bool _hasInitializedPos;
 
         public bool IsActive => _isActive;
+        public Vector2 CurrentScreenPosition => _hasInitializedPos ? _currentScreenPos : GetPointerScreenPosition();
 
         private void Awake()
         {

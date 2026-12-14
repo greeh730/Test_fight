@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using Combat.Player;
 
 namespace Combat.Tutorial
@@ -16,14 +18,33 @@ namespace Combat.Tutorial
         [Header("--- Settings ---")]
         [Tooltip("Срабатывать только один раз")]
         [SerializeField] private bool triggerOnce = true;
+        [Tooltip("До первого входа Иво враги этой сцены не могут обнаружить его.")]
+        [SerializeField] private bool hidePlayerUntilEntered;
+        private static readonly HashSet<TutorialTriggerZone> visibilityZones = new HashSet<TutorialTriggerZone>();
 
         [Tooltip("Идентификатор зоны (например: EnterDummyRoom, EnterVovaRoom)")]
         [SerializeField] private string zoneId = "";
+        [Tooltip("Действия при входе Иво в зону.")]
+        [SerializeField] private UnityEvent onEnter = new UnityEvent();
 
         private bool _hasTriggered = false;
 
-        public string ZoneId => zoneId;
+        public string ZoneId => string.IsNullOrWhiteSpace(zoneId) ? gameObject.name : zoneId;
         public bool HasTriggered => _hasTriggered;
+
+        private void OnEnable()
+        {
+            if (hidePlayerUntilEntered) visibilityZones.Add(this);
+        }
+
+        private void OnDisable() => visibilityZones.Remove(this);
+
+        public static bool BlocksEnemyDetection(UnityEngine.SceneManagement.Scene scene)
+        {
+            foreach (var zone in visibilityZones)
+                if (!zone._hasTriggered && zone.gameObject.scene == scene) return true;
+            return false;
+        }
 
         private void Awake()
         {
@@ -48,6 +69,7 @@ namespace Combat.Tutorial
             {
                 _hasTriggered = true;
                 OnPlayerEntered?.Invoke(player);
+                onEnter?.Invoke();
             }
         }
 

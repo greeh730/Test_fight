@@ -98,101 +98,15 @@ namespace Fencing
         [Tooltip("Флаг открытой панели настроек. Блокирует активацию шарика.")]
         [SerializeField] private bool isPanelOpen = false;
 
-        [Header("Боевая стойка")]
-        [Tooltip("Текущая стойка игрока: Фехтование (Красное колесо) или Магия (Синее колесо)")]
-        [SerializeField] private StanceType currentStance = StanceType.Fencing;
-
-        [Tooltip("Клавиша переключения стойки (по умолчанию Ctrl)")]
-        [SerializeField] private KeyCode stanceToggleKey = KeyCode.LeftControl;
-        public KeyCode StanceToggleKey { get => stanceToggleKey; set => stanceToggleKey = value; }
-
-        /// <summary>
-        /// Событие переключения боевой стойки (Фехтование / Магия).
-        /// </summary>
-        public event Action<StanceType> OnStanceChanged;
-
-        public StanceType CurrentStance => currentStance;
-
-        public void SetStance(StanceType newStance)
-        {
-            if (currentStance == newStance) return;
-            currentStance = newStance;
-            OnStanceChanged?.Invoke(currentStance);
-        }
-
-        public void ToggleStance()
-        {
-            SetStance(currentStance == StanceType.Fencing ? StanceType.Magic : StanceType.Fencing);
-        }
-
-        public bool ReadStanceToggleInput()
-        {
-            if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return false;
-            if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanToggleStance) return false;
-
-#if ENABLE_INPUT_SYSTEM
-            if (UnityEngine.InputSystem.Keyboard.current != null)
-            {
-                if (UnityEngine.InputSystem.Keyboard.current.leftCtrlKey.wasPressedThisFrame ||
-                    UnityEngine.InputSystem.Keyboard.current.rightCtrlKey.wasPressedThisFrame)
-                {
-                    return true;
-                }
-            }
-#endif
-#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
-            try
-            {
-                if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl) || Input.GetKeyDown(stanceToggleKey))
-                {
-                    return true;
-                }
-            }
-            catch {}
-#endif
-            return false;
-        }
-
-        public static bool ReadCtrlInput()
-        {
-#if ENABLE_INPUT_SYSTEM
-            if (UnityEngine.InputSystem.Keyboard.current != null)
-            {
-                if (UnityEngine.InputSystem.Keyboard.current.leftCtrlKey.wasPressedThisFrame ||
-                    UnityEngine.InputSystem.Keyboard.current.rightCtrlKey.wasPressedThisFrame)
-                {
-                    return true;
-                }
-            }
-#endif
-#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
-            try
-            {
-                if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl))
-                {
-                    return true;
-                }
-            }
-            catch {}
-#endif
-            return false;
-        }
-
         /// <summary>
         /// Событие срабатывания удара при достижении внешней границы лепестка (только в стойке фехтования).
         /// Вызывается 1 раз до возвращения шарика в зеленую свободную зону.
         /// </summary>
         public event Action<AttackDirection> OnAttack;
 
-        /// <summary>
-        /// Событие действия в стойке магии (для механики заклинаний).
-        /// </summary>
-        public event Action<AttackDirection> OnMagicAction;
-
         [Header("Блокировка магии (Lockout)")]
         [Tooltip("Заблокирован ли ввод магии (штраф при ошибке ввода заклинания)")]
         [SerializeField] private bool isMagicLocked = false;
-        private AttackDirection lastMagicDirection = AttackDirection.None;
         private FencingPlayer _fencingPlayer;
 
         public bool IsMagicLocked
@@ -509,12 +423,6 @@ namespace Fencing
 
         private void Update()
         {
-            // Переключение стойки по нажатию Ctrl
-            if (ReadStanceToggleInput())
-            {
-                ToggleStance();
-            }
-
             if (orb == null) return;
 
             Vector2 orbPos = orb.LocalPosition;
@@ -525,7 +433,6 @@ namespace Fencing
             if (currentDist <= freeZoneRadius)
             {
                 hasAttacked = false;
-                lastMagicDirection = AttackDirection.None;
             }
             // 2. Как только шарик касается лепестка атаки (выходит за пределы свободной зоны)
             else
@@ -533,9 +440,6 @@ namespace Fencing
                 AttackDirection dir = GetAttackDirection(orbPos);
                 if (dir != AttackDirection.None)
                 {
-                    // Удар мечом возможен ТОЛЬКО в стойке фехтования (Fencing)
-                    if (currentStance == StanceType.Fencing)
-                    {
                         if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return;
                         if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanSwordAttack) return;
                         if (Magic.EtherealSpell.IsPlayerEthereal)
@@ -544,7 +448,6 @@ namespace Fencing
                             return;
                         }
                         if (Magic.SoulLinkSpell.IsSelectingTargets) return;
-                        if (Magic.AnchorRecallSpell.IsPlayerRecalling) return;
                         if (_fencingPlayer != null && _fencingPlayer.IsAttacking) return;
 
                         if (!hasAttacked)
@@ -552,22 +455,6 @@ namespace Fencing
                             hasAttacked = true;
                             OnAttack?.Invoke(dir);
                         }
-                    }
-                    else if (currentStance == StanceType.Magic)
-                    {
-                        if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive) return;
-                        if (Combat.Tutorial.PlayerCapabilityController.Instance != null && !Combat.Tutorial.PlayerCapabilityController.Instance.CanCastMagic) return;
-
-                        // Если колесо магии заблокировано после ошибки, ввод не регистрируется
-                        if (isMagicLocked) return;
-
-                        if (!hasAttacked || dir != lastMagicDirection)
-                        {
-                            hasAttacked = true;
-                            lastMagicDirection = dir;
-                            OnMagicAction?.Invoke(dir);
-                        }
-                    }
                 }
             }
         }

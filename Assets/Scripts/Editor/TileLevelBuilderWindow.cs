@@ -95,6 +95,7 @@ namespace TestFight.Editor
         private void OnEnable()
         {
             SceneView.duringSceneGui += OnSceneGUI;
+            LevelDarkeningToggle.StateChanged += OnDarkeningStateChanged;
             RefreshFoldersAndTiles();
             if (_variant2Mode && FindVariant2Grid() != null)
             {
@@ -110,7 +111,13 @@ namespace TestFight.Editor
         private void OnDisable()
         {
             SceneView.duringSceneGui -= OnSceneGUI;
+            LevelDarkeningToggle.StateChanged -= OnDarkeningStateChanged;
             _isDragging = false;
+        }
+
+        private void OnDarkeningStateChanged(bool _)
+        {
+            Repaint();
         }
 
         private void RefreshFoldersAndTiles()
@@ -302,6 +309,9 @@ namespace TestFight.Editor
         private void OnGUI()
         {
             _mainScroll = EditorGUILayout.BeginScrollView(_mainScroll);
+
+            LevelDarkeningToggle.DrawEditorToggleButton();
+            EditorGUILayout.Space(4);
 
             bool hasVariant2 = FindVariant2Grid() != null;
             if (hasVariant2)

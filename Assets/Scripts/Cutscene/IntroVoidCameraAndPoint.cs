@@ -65,6 +65,9 @@ namespace Combat.Cutscene
 
         public event Action OnZoomFinished;
 
+        public bool IsAwaitingClick => _awaitingClick;
+        public float ZoomedOrthoSize => zoomedOrthoSize;
+
         private bool _awaitingClick = true;
         private bool _isZooming;
         private bool _isHoveringPoint;
@@ -92,6 +95,12 @@ namespace Combat.Cutscene
 
         private void Awake()
         {
+            if (CutsceneTrigger2D.IsEditorPreview)
+            {
+                enabled = false;
+                return;
+            }
+
             if (mainCamera == null) mainCamera = Camera.main;
 
             if (mainCamera != null)
@@ -479,6 +488,37 @@ namespace Combat.Cutscene
 
             _clickScaleOverride = 1f;
             _clickGlowBonus = 0f;
+        }
+
+        /// <summary>
+        /// Мгновенно завершает начальную фазу Омеги и зум при скипе катсцены к падению.
+        /// </summary>
+        public void ForceFinishForFallSkip()
+        {
+            StopAllCoroutines();
+            _awaitingClick = false;
+            _isZooming = false;
+            _isHoveringPoint = false;
+            _clickScaleOverride = 1f;
+            _clickGlowBonus = 0f;
+            _cameraOffsetVelocity = Vector2.zero;
+            _currentCameraOffset = Vector2.zero;
+            SetSpeechPulse(1f, 0f, 0f);
+            SetOmegaTrailEmitting(false);
+            SetOmegaActive(false);
+
+            if (cursorUI != null)
+            {
+                cursorUI.HideCursor();
+            }
+            if (omegaParticles != null)
+            {
+                omegaParticles.SetAttentive(false);
+            }
+            if (mainCamera != null)
+            {
+                mainCamera.orthographicSize = zoomedOrthoSize;
+            }
         }
     }
 }

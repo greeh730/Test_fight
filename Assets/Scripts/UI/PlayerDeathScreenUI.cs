@@ -249,42 +249,6 @@ namespace Combat.UI
             btnText.text = "НАЧАТЬ ЗАНОВО [ R ]";
             btnText.color = Color.white;
 
-            // 3.6. Кнопка "В главное меню"
-            var menuBtnGo = new GameObject("MainMenuButton");
-            menuBtnGo.transform.SetParent(_contentContainerRect, false);
-            var menuBtnRect = menuBtnGo.AddComponent<RectTransform>();
-            menuBtnRect.anchorMin = new Vector2(0.5f, 0.10f);
-            menuBtnRect.anchorMax = new Vector2(0.5f, 0.10f);
-            menuBtnRect.pivot = new Vector2(0.5f, 0.5f);
-            menuBtnRect.sizeDelta = new Vector2(320f, 44f);
-
-            var menuBtnImage = menuBtnGo.AddComponent<Image>();
-            menuBtnImage.sprite = _whiteSprite;
-            menuBtnImage.color = new Color(0.10f, 0.12f, 0.18f, 0.95f);
-
-            var menuBtn = menuBtnGo.AddComponent<Button>();
-            var menuColors = menuBtn.colors;
-            menuColors.normalColor = new Color(0.10f, 0.12f, 0.18f, 0.95f);
-            menuColors.highlightedColor = new Color(0.18f, 0.22f, 0.32f, 1.0f);
-            menuColors.pressedColor = new Color(0.06f, 0.08f, 0.12f, 1f);
-            menuBtn.colors = menuColors;
-            menuBtn.onClick.AddListener(ReturnToMainMenu);
-
-            var menuBtnTextGo = new GameObject("MenuBtnText");
-            menuBtnTextGo.transform.SetParent(menuBtnGo.transform, false);
-            var menuBtnTextRect = menuBtnTextGo.AddComponent<RectTransform>();
-            menuBtnTextRect.anchorMin = Vector2.zero;
-            menuBtnTextRect.anchorMax = Vector2.one;
-            menuBtnTextRect.sizeDelta = Vector2.zero;
-
-            var menuBtnText = menuBtnTextGo.AddComponent<Text>();
-            menuBtnText.font = _uiFont;
-            menuBtnText.fontSize = 14;
-            menuBtnText.fontStyle = FontStyle.Bold;
-            menuBtnText.alignment = TextAnchor.MiddleCenter;
-            menuBtnText.text = "В ГЛАВНОЕ МЕНЮ [ ESC ]";
-            menuBtnText.color = new Color(0.85f, 0.88f, 0.94f, 0.9f);
-
             // 4. Занавес моментального затемнения (рисуется ПОВЕРХ ВСЕГО и мгновенно гасит экран)
             _blackCurtainGo = new GameObject("InstantBlackCurtain");
             _blackCurtainGo.transform.SetParent(_screenRoot.transform, false);
@@ -317,9 +281,8 @@ namespace Combat.UI
                 _subtitleText.color = c;
             }
 
-            // Обработка клавиш перезапуска и выхода в меню
+            // Обработка клавиш перезапуска
             bool restartTriggered = false;
-            bool menuTriggered = false;
 
 #if ENABLE_INPUT_SYSTEM
             var kb = UnityEngine.InputSystem.Keyboard.current;
@@ -329,10 +292,6 @@ namespace Combat.UI
                 {
                     restartTriggered = true;
                 }
-                if (kb.escapeKey.wasPressedThisFrame)
-                {
-                    menuTriggered = true;
-                }
             }
 #endif
             try
@@ -341,10 +300,6 @@ namespace Combat.UI
                 {
                     restartTriggered = true;
                 }
-                if (!menuTriggered && Input.GetKeyDown(KeyCode.Escape))
-                {
-                    menuTriggered = true;
-                }
             }
             catch { }
 
@@ -352,17 +307,6 @@ namespace Combat.UI
             {
                 RestartGame();
             }
-            else if (menuTriggered)
-            {
-                ReturnToMainMenu();
-            }
-        }
-
-        public static void ReturnToMainMenu()
-        {
-            Debug.Log("<color=#4EE2EC><b>[DEATH SCREEN]</b></color> Возврат в главное меню...");
-            Time.timeScale = 1.0f;
-            SceneManager.LoadScene("MainMenu");
         }
 
         /// <summary>
@@ -393,11 +337,9 @@ namespace Combat.UI
             }
             if (string.IsNullOrEmpty(customSubtitle))
             {
-                int current = Combat.UI.ArenaCounterUI.Instance != null ? Combat.UI.ArenaCounterUI.Instance.CurrentArena : 1;
-                int max = Combat.UI.ArenaCounterUI.Instance != null ? Combat.UI.ArenaCounterUI.Instance.MaxArenas : 13;
                 if (Instance._subtitleText != null)
                 {
-                    Instance._subtitleText.text = $"Погиб на Арене {current} из {max}. Нажмите [R], чтобы начать заново.";
+                    Instance._subtitleText.text = "Нажмите [R], чтобы начать заново.";
                 }
             }
             else if (Instance._subtitleText != null)

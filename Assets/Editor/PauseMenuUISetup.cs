@@ -173,9 +173,6 @@ namespace Combat.Editor
 
             // 4. Настройки
             CreateMenuButton("SettingsButton", btnContainer.transform, "НАСТРОЙКИ", new Color(0.14f, 0.18f, 0.25f, 1f), ref yPos, btnHeight, btnGap, isPrimary: false);
-
-            // 5. В главное меню
-            CreateMenuButton("MainMenuButton", btnContainer.transform, "В ГЛАВНОЕ МЕНЮ", new Color(0.18f, 0.12f, 0.14f, 1f), ref yPos, btnHeight, btnGap, isPrimary: false);
         }
 
         private static void CreateMenuButton(string name, Transform parent, string label, Color bgColor, ref float yPos, float height, float gap, bool isPrimary)
@@ -287,9 +284,6 @@ namespace Combat.Editor
 
                 var setBtn = btnContainer.Find("SettingsButton");
                 if (setBtn != null) so.FindProperty("settingsButton").objectReferenceValue = setBtn.GetComponent<Button>();
-
-                var mainBtn = btnContainer.Find("MainMenuButton");
-                if (mainBtn != null) so.FindProperty("mainMenuButton").objectReferenceValue = mainBtn.GetComponent<Button>();
             }
 
             var fbText = panelObj.transform.Find("PauseWindow/Footer/FeedbackText");

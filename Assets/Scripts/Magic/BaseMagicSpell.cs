@@ -315,10 +315,6 @@ namespace Magic
 
         protected virtual void OnDisable()
         {
-            if (wheel != null)
-            {
-                wheel.OnMagicAction -= HandleMagicAction;
-            }
         }
 
         protected virtual void Update()
@@ -415,7 +411,6 @@ namespace Magic
             if (isLockedOut || isTransitioning) return;
             if (!IsLMBHeld()) return;
 
-            if (wheel != null && wheel.CurrentStance != StanceType.Magic) return;
             if (currentSequence == null || currentSequence.Count == 0) return;
 
             if (currentInputIndex < currentSequence.Count)

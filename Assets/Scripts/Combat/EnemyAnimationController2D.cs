@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 namespace Combat
@@ -139,7 +139,7 @@ namespace Combat
             if (animatorControllerAsset == null)
             {
 #if UNITY_EDITOR
-                animatorControllerAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Sprites/Vova/Animations/Enemy_AnimatorController.controller");
+                animatorControllerAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Prefabs/Enemies/Vova/Art/Animations/Enemy_AnimatorController.controller");
 #endif
             }
 
@@ -182,7 +182,7 @@ namespace Combat
 
         private void Update()
         {
-            if (animator == null || enemyAI == null) return;
+            if (animator == null || enemyAI == null || enemyAI.IsAIStopped) return;
 
             // 1. Таймер реакции на получение урона (Hit)
             if (_isHitReaction)

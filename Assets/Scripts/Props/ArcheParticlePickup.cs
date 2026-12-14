@@ -14,6 +14,21 @@ namespace Combat.Props
         public static int CollectedArche { get; private set; }
         public static event Action<int, int> OnArcheChanged;
 
+        public static bool TrySpend(int price)
+        {
+            if (price <= 0 || CollectedArche < price) return false;
+            CollectedArche -= price;
+            OnArcheChanged?.Invoke(-price, CollectedArche);
+            return true;
+        }
+
+        public static void RestoreBalance(int balance)
+        {
+            int previous = CollectedArche;
+            CollectedArche = Mathf.Max(0, balance);
+            if (CollectedArche != previous) OnArcheChanged?.Invoke(CollectedArche - previous, CollectedArche);
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
@@ -25,6 +40,9 @@ namespace Combat.Props
         [Tooltip("Если выключено, частица не притягивается и не подбирается игроком (удобно для настройки в сцене).")]
         [SerializeField] private bool canBePickedUp = true;
         [SerializeField, Min(1)] private int value = 1;
+        public int Value => value;
+        [Tooltip("Сколько HP восстанавливает одна частица при подборе. 0 отключает лечение.")]
+        [SerializeField, Min(0f)] private float healAmount = 5f;
         [Tooltip("Задержка после спавна, чтобы частицы успели разлететься перед притягиванием.")]
         [SerializeField, Min(0f)] private float pickupDelay = 0.35f;
         [Tooltip("Радиус, в пределах которого частица начинает втягиваться в игрока.")]
@@ -75,6 +93,7 @@ namespace Combat.Props
         private bool _isSettled;
         private bool _isBeingAbsorbed;
         private bool _isCollected;
+        private float _focusReward;
 
         private PlayerHealth2D _playerHealth;
         private Collider2D _playerCollider;
@@ -305,6 +324,14 @@ namespace Combat.Props
             _isCollected = true;
 
             CollectedArche += value;
+            if (_focusReward > 0f)
+            {
+                FocusManager.Instance.AddFocus(_focusReward);
+            }
+            if (_playerHealth != null && _playerHealth.CurrentHealth < _playerHealth.MaxHealth)
+            {
+                _playerHealth.Heal(healAmount);
+            }
             OnArcheChanged?.Invoke(value, CollectedArche);
 
             if (trailRenderer != null)
@@ -394,7 +421,8 @@ namespace Combat.Props
             float maxHorizontalSpeed = 5.2f,
             float minVerticalSpeed = 4.6f,
             float maxVerticalSpeed = 7.6f,
-            bool canBePickedUp = true)
+            bool canBePickedUp = true,
+            float focusRewardPerParticle = 0f)
         {
             if (count <= 0 || prefab == null) return;
 
@@ -416,6 +444,7 @@ namespace Combat.Props
                 var pickup = instance.GetComponent<ArcheParticlePickup>();
                 if (pickup == null) pickup = instance.AddComponent<ArcheParticlePickup>();
                 pickup.CanBePickedUp = canBePickedUp;
+                pickup._focusReward = focusRewardPerParticle;
                 pickup.Launch(new Vector2(vx, vy));
             }
         }

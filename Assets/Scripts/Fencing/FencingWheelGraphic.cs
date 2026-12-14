@@ -31,22 +31,6 @@ namespace Fencing
         [SerializeField] private Color fencingDividerColor = new Color(0.9f, 0.35f, 0.35f, 0.65f);
         [SerializeField] private Color fencingStringColor = new Color(1.0f, 0.75f, 0.75f, 0.85f);
 
-        [Header("Палитра - Магия (Синее колесо)")]
-        [SerializeField] private Color magicRimColor = new Color(0.3f, 0.65f, 1.0f, 0.95f);
-        [SerializeField] private Color magicBackgroundColor = new Color(0.04f, 0.07f, 0.18f, 0.9f);
-        [SerializeField] private Color magicPetalBaseColor = new Color(0.12f, 0.35f, 0.75f, 0.78f);
-        [SerializeField] private Color magicPetalHoverColor = new Color(0.25f, 0.75f, 1.0f, 0.95f);
-        [SerializeField] private Color magicPetalFlashColor = new Color(0.7f, 0.95f, 1.0f, 1f);
-        [SerializeField] private Color magicDeadZoneColor = new Color(0.12f, 0.08f, 0.35f, 0.88f);
-        [SerializeField] private Color magicDeadZoneBorderColor = new Color(0.25f, 0.2f, 0.7f, 0.95f);
-        [SerializeField] private Color magicFreeZoneColor = new Color(0.16f, 0.68f, 0.55f, 0.45f);
-        [SerializeField] private Color magicFreeZoneBorderColor = new Color(0.25f, 0.88f, 0.75f, 0.95f);
-        [SerializeField] private Color magicDividerColor = new Color(0.4f, 0.65f, 0.95f, 0.65f);
-        [SerializeField] private Color magicStringColor = new Color(0.75f, 0.92f, 1.0f, 0.85f);
-
-        [Header("Активная стойка")]
-        [SerializeField] private StanceType currentStance = StanceType.Fencing;
-
         [Header("Текущая цветовая палитра")]
         [SerializeField] private Color rimColor = new Color(0.95f, 0.3f, 0.3f, 0.95f);
         [SerializeField] private Color backgroundColor = new Color(0.18f, 0.04f, 0.06f, 0.9f);
@@ -71,7 +55,6 @@ namespace Fencing
         private AttackDirection flashDirection = AttackDirection.None;
         private float flashIntensity = 0f;
 
-        public StanceType CurrentStance => currentStance;
         public float UIRadius { get => uiRadius; set { uiRadius = Mathf.Max(30f, value); SetVerticesDirty(); } }
         public Color RimColor { get => rimColor; set { rimColor = value; SetVerticesDirty(); } }
         public Color PetalBaseColor { get => petalBaseColor; set { petalBaseColor = value; SetVerticesDirty(); } }
@@ -84,29 +67,17 @@ namespace Fencing
         protected override void Awake()
         {
             base.Awake();
-            ApplyPaletteForCurrentStance();
+            ApplyFencingPalette();
         }
 
         protected override void OnEnable()
         {
             base.OnEnable();
-            ApplyPaletteForCurrentStance();
+            ApplyFencingPalette();
         }
 
-        /// <summary>
-        /// Переключает палитру колеса в зависимости от стойки (Фехтование = Красный, Магия = Синий).
-        /// </summary>
-        public void SetStance(StanceType stance)
+        public void ApplyFencingPalette()
         {
-            currentStance = stance;
-            ApplyPaletteForCurrentStance();
-            SetVerticesDirty();
-        }
-
-        public void ApplyPaletteForCurrentStance()
-        {
-            if (currentStance == StanceType.Fencing)
-            {
                 rimColor = fencingRimColor;
                 backgroundColor = fencingBackgroundColor;
                 petalBaseColor = fencingPetalBaseColor;
@@ -118,30 +89,11 @@ namespace Fencing
                 freeZoneBorderColor = fencingFreeZoneBorderColor;
                 dividerColor = fencingDividerColor;
                 stringColor = fencingStringColor;
-            }
-            else
-            {
-                rimColor = magicRimColor;
-                backgroundColor = magicBackgroundColor;
-                petalBaseColor = magicPetalBaseColor;
-                petalHoverColor = magicPetalHoverColor;
-                petalFlashColor = magicPetalFlashColor;
-                deadZoneColor = magicDeadZoneColor;
-                deadZoneBorderColor = magicDeadZoneBorderColor;
-                freeZoneColor = magicFreeZoneColor;
-                freeZoneBorderColor = magicFreeZoneBorderColor;
-                dividerColor = magicDividerColor;
-                stringColor = magicStringColor;
-            }
         }
 
         public void BindWheel(FencingWheel targetWheel)
         {
             this.wheel = targetWheel;
-            if (this.wheel != null)
-            {
-                SetStance(this.wheel.CurrentStance);
-            }
             SetVerticesDirty();
         }
 

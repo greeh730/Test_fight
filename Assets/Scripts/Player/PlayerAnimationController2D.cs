@@ -122,12 +122,10 @@ namespace Combat.Player
         {
             switch (direction)
             {
-                case AttackDirection.Up:
                 case AttackDirection.UpRight:
                 case AttackDirection.UpLeft:
                     return "Attack_High";
 
-                case AttackDirection.Down:
                 case AttackDirection.DownRight:
                 case AttackDirection.DownLeft:
                     return "Attack_Low";

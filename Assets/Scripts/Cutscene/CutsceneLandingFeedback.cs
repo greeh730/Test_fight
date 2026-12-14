@@ -438,9 +438,17 @@ namespace Combat.Cutscene
             _runtimeVolume.weight = 1f;
             _runtimeVolume.sharedProfile = _runtimeProfile;
 
-            _chromatic = _runtimeProfile.Add<ChromaticAberration>(true);
-            _lensDistortion = _runtimeProfile.Add<LensDistortion>(true);
+            if (!_runtimeProfile.TryGet<ChromaticAberration>(out _chromatic))
+            {
+                _chromatic = _runtimeProfile.Add<ChromaticAberration>(true);
+            }
+            if (!_runtimeProfile.TryGet<LensDistortion>(out _lensDistortion))
+            {
+                _lensDistortion = _runtimeProfile.Add<LensDistortion>(true);
+            }
 
+            _chromatic.active = true;
+            _lensDistortion.active = true;
             _chromatic.intensity.overrideState = true;
             _chromatic.intensity.value = 0f;
             _lensDistortion.intensity.overrideState = true;

@@ -1,0 +1,3055 @@
+{
+  "frames": {
+    "STN_left_f0159.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 159,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 1,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0159.png",
+      "normalFile": "STN_left_f0159_normal.png"
+    },
+    "STN_left_f0160.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 160,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 2,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0160.png",
+      "normalFile": "STN_left_f0160_normal.png"
+    },
+    "STN_left_f0161.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 161,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 3,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0161.png",
+      "normalFile": "STN_left_f0161_normal.png"
+    },
+    "STN_left_f0162.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 162,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 4,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0162.png",
+      "normalFile": "STN_left_f0162_normal.png"
+    },
+    "STN_left_f0163.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 163,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 5,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0163.png",
+      "normalFile": "STN_left_f0163_normal.png"
+    },
+    "STN_left_f0164.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 164,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 6,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0164.png",
+      "normalFile": "STN_left_f0164_normal.png"
+    },
+    "STN_left_f0165.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 165,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 7,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0165.png",
+      "normalFile": "STN_left_f0165_normal.png"
+    },
+    "STN_left_f0166.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 166,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 8,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0166.png",
+      "normalFile": "STN_left_f0166_normal.png"
+    },
+    "STN_left_f0167.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 167,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 9,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0167.png",
+      "normalFile": "STN_left_f0167_normal.png"
+    },
+    "STN_left_f0168.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 168,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 10,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0168.png",
+      "normalFile": "STN_left_f0168_normal.png"
+    },
+    "STN_left_f0169.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 169,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 11,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0169.png",
+      "normalFile": "STN_left_f0169_normal.png"
+    },
+    "STN_left_f0170.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 170,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 12,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0170.png",
+      "normalFile": "STN_left_f0170_normal.png"
+    },
+    "STN_left_f0171.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 171,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 13,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0171.png",
+      "normalFile": "STN_left_f0171_normal.png"
+    },
+    "STN_left_f0172.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 172,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 14,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0172.png",
+      "normalFile": "STN_left_f0172_normal.png"
+    },
+    "STN_left_f0173.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 173,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 15,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0173.png",
+      "normalFile": "STN_left_f0173_normal.png"
+    },
+    "STN_left_f0174.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 174,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 16,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0174.png",
+      "normalFile": "STN_left_f0174_normal.png"
+    },
+    "STN_left_f0175.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 175,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 17,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0175.png",
+      "normalFile": "STN_left_f0175_normal.png"
+    },
+    "STN_left_f0176.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 176,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 18,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0176.png",
+      "normalFile": "STN_left_f0176_normal.png"
+    },
+    "STN_left_f0177.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 177,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 19,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0177.png",
+      "normalFile": "STN_left_f0177_normal.png"
+    },
+    "STN_left_f0178.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 178,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 20,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0178.png",
+      "normalFile": "STN_left_f0178_normal.png"
+    },
+    "STN_left_f0179.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 179,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 21,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0179.png",
+      "normalFile": "STN_left_f0179_normal.png"
+    },
+    "STN_left_f0180.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 180,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 22,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0180.png",
+      "normalFile": "STN_left_f0180_normal.png"
+    },
+    "STN_left_f0181.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 181,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 23,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0181.png",
+      "normalFile": "STN_left_f0181_normal.png"
+    },
+    "STN_left_f0182.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 182,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 24,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0182.png",
+      "normalFile": "STN_left_f0182_normal.png"
+    },
+    "STN_left_f0183.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 183,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 25,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0183.png",
+      "normalFile": "STN_left_f0183_normal.png"
+    },
+    "STN_left_f0184.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 184,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 26,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0184.png",
+      "normalFile": "STN_left_f0184_normal.png"
+    },
+    "STN_left_f0185.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 185,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 27,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0185.png",
+      "normalFile": "STN_left_f0185_normal.png"
+    },
+    "STN_left_f0186.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 186,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 28,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0186.png",
+      "normalFile": "STN_left_f0186_normal.png"
+    },
+    "STN_left_f0187.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 187,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 29,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0187.png",
+      "normalFile": "STN_left_f0187_normal.png"
+    },
+    "STN_left_f0188.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 188,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 30,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0188.png",
+      "normalFile": "STN_left_f0188_normal.png"
+    },
+    "STN_left_f0189.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 189,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 31,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0189.png",
+      "normalFile": "STN_left_f0189_normal.png"
+    },
+    "STN_left_f0190.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 190,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 32,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0190.png",
+      "normalFile": "STN_left_f0190_normal.png"
+    },
+    "STN_left_f0191.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 191,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 33,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0191.png",
+      "normalFile": "STN_left_f0191_normal.png"
+    },
+    "STN_left_f0192.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 192,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 34,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0192.png",
+      "normalFile": "STN_left_f0192_normal.png"
+    },
+    "STN_left_f0193.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 193,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 35,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0193.png",
+      "normalFile": "STN_left_f0193_normal.png"
+    },
+    "STN_left_f0194.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 194,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 36,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0194.png",
+      "normalFile": "STN_left_f0194_normal.png"
+    },
+    "STN_left_f0195.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 195,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 37,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0195.png",
+      "normalFile": "STN_left_f0195_normal.png"
+    },
+    "STN_left_f0196.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 196,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 38,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0196.png",
+      "normalFile": "STN_left_f0196_normal.png"
+    },
+    "STN_left_f0197.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 197,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 39,
+      "animationPhase": "return",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0197.png",
+      "normalFile": "STN_left_f0197_normal.png"
+    },
+    "STN_right_f0159.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 159,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 1,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0159.png",
+      "normalFile": "STN_right_f0159_normal.png"
+    },
+    "STN_right_f0160.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 160,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 2,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0160.png",
+      "normalFile": "STN_right_f0160_normal.png"
+    },
+    "STN_right_f0161.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 161,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 3,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0161.png",
+      "normalFile": "STN_right_f0161_normal.png"
+    },
+    "STN_right_f0162.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 162,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 4,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0162.png",
+      "normalFile": "STN_right_f0162_normal.png"
+    },
+    "STN_right_f0163.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 163,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 5,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0163.png",
+      "normalFile": "STN_right_f0163_normal.png"
+    },
+    "STN_right_f0164.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 164,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 6,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0164.png",
+      "normalFile": "STN_right_f0164_normal.png"
+    },
+    "STN_right_f0165.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 165,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 7,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0165.png",
+      "normalFile": "STN_right_f0165_normal.png"
+    },
+    "STN_right_f0166.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 166,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 8,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0166.png",
+      "normalFile": "STN_right_f0166_normal.png"
+    },
+    "STN_right_f0167.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 167,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 9,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0167.png",
+      "normalFile": "STN_right_f0167_normal.png"
+    },
+    "STN_right_f0168.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 168,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 10,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0168.png",
+      "normalFile": "STN_right_f0168_normal.png"
+    },
+    "STN_right_f0169.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 169,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 11,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0169.png",
+      "normalFile": "STN_right_f0169_normal.png"
+    },
+    "STN_right_f0170.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 170,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 12,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0170.png",
+      "normalFile": "STN_right_f0170_normal.png"
+    },
+    "STN_right_f0171.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 171,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 13,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0171.png",
+      "normalFile": "STN_right_f0171_normal.png"
+    },
+    "STN_right_f0172.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 172,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 14,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0172.png",
+      "normalFile": "STN_right_f0172_normal.png"
+    },
+    "STN_right_f0173.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 173,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 15,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0173.png",
+      "normalFile": "STN_right_f0173_normal.png"
+    },
+    "STN_right_f0174.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 174,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 16,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0174.png",
+      "normalFile": "STN_right_f0174_normal.png"
+    },
+    "STN_right_f0175.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 175,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 17,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0175.png",
+      "normalFile": "STN_right_f0175_normal.png"
+    },
+    "STN_right_f0176.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 176,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 18,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0176.png",
+      "normalFile": "STN_right_f0176_normal.png"
+    },
+    "STN_right_f0177.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 177,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 19,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0177.png",
+      "normalFile": "STN_right_f0177_normal.png"
+    },
+    "STN_right_f0178.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 178,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 20,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0178.png",
+      "normalFile": "STN_right_f0178_normal.png"
+    },
+    "STN_right_f0179.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 179,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 21,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0179.png",
+      "normalFile": "STN_right_f0179_normal.png"
+    },
+    "STN_right_f0180.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 180,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 22,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0180.png",
+      "normalFile": "STN_right_f0180_normal.png"
+    },
+    "STN_right_f0181.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 181,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 23,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0181.png",
+      "normalFile": "STN_right_f0181_normal.png"
+    },
+    "STN_right_f0182.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 182,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 24,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0182.png",
+      "normalFile": "STN_right_f0182_normal.png"
+    },
+    "STN_right_f0183.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 183,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 25,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0183.png",
+      "normalFile": "STN_right_f0183_normal.png"
+    },
+    "STN_right_f0184.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 184,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 26,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0184.png",
+      "normalFile": "STN_right_f0184_normal.png"
+    },
+    "STN_right_f0185.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 185,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 27,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0185.png",
+      "normalFile": "STN_right_f0185_normal.png"
+    },
+    "STN_right_f0186.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 186,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 28,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0186.png",
+      "normalFile": "STN_right_f0186_normal.png"
+    },
+    "STN_right_f0187.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 187,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 29,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0187.png",
+      "normalFile": "STN_right_f0187_normal.png"
+    },
+    "STN_right_f0188.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 188,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 30,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0188.png",
+      "normalFile": "STN_right_f0188_normal.png"
+    },
+    "STN_right_f0189.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 189,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 31,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0189.png",
+      "normalFile": "STN_right_f0189_normal.png"
+    },
+    "STN_right_f0190.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 190,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 32,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0190.png",
+      "normalFile": "STN_right_f0190_normal.png"
+    },
+    "STN_right_f0191.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 191,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 33,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0191.png",
+      "normalFile": "STN_right_f0191_normal.png"
+    },
+    "STN_right_f0192.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 192,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 34,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0192.png",
+      "normalFile": "STN_right_f0192_normal.png"
+    },
+    "STN_right_f0193.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 193,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 35,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0193.png",
+      "normalFile": "STN_right_f0193_normal.png"
+    },
+    "STN_right_f0194.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 194,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 36,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0194.png",
+      "normalFile": "STN_right_f0194_normal.png"
+    },
+    "STN_right_f0195.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 195,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 37,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0195.png",
+      "normalFile": "STN_right_f0195_normal.png"
+    },
+    "STN_right_f0196.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 196,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 38,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0196.png",
+      "normalFile": "STN_right_f0196_normal.png"
+    },
+    "STN_right_f0197.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 197,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+      "animationId": "mc_0009",
+      "animationFrame": 39,
+      "animationPhase": "return",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0197.png",
+      "normalFile": "STN_right_f0197_normal.png"
+    }
+  },
+  "meta": {
+    "app": "Pixel Egor",
+    "version": "17.10.0",
+    "format": "RGBA8888",
+    "sourceScene": "Scene",
+    "origin": "top-left",
+    "trimmed": false,
+    "fps": 24.0,
+    "frameStep": 1,
+    "directions": 2,
+    "pixelsPerUnit": 20.415711774277458,
+    "pairMethod": "RENDER",
+    "firstFacing": "left",
+    "cameraFraming": "PIXELS",
+    "heroHeightPx": 110,
+    "canvasMode": "FIXED",
+    "canvasSize": {
+      "w": 200,
+      "h": 150
+    },
+    "ditherCellSize": 1,
+    "lighting": "STUDIO",
+    "metersPerUnit": 1.0,
+    "pixelsPerMeter": 20.415711774277458,
+    "palette": "NONE",
+    "images": [],
+    "frameTags": [
+      {
+        "name": "STN_left",
+        "from": 0,
+        "to": 38,
+        "direction": "forward"
+      },
+      {
+        "name": "MC_mixamo.com.011_left_mc_0009",
+        "from": 0,
+        "to": 38,
+        "direction": "forward",
+        "animationId": "mc_0009",
+        "view": "left"
+      },
+      {
+        "name": "STN_right",
+        "from": 39,
+        "to": 77,
+        "direction": "forward"
+      },
+      {
+        "name": "MC_mixamo.com.011_right_mc_0009",
+        "from": 39,
+        "to": 77,
+        "direction": "forward",
+        "animationId": "mc_0009",
+        "view": "right"
+      }
+    ],
+    "animationClips": [
+      {
+        "id": "mc_0009",
+        "name": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+        "markerName": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+        "sourceFrameStart": 159,
+        "sourceFrameEnd": 197,
+        "returnStart": 190,
+        "kind": "animation",
+        "sourceAction": "MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+        "displayName": "MC_mixamo.com.011",
+        "nameSource": "collector-library",
+        "folder": "009_MC_mixamo.com.011"
+      }
+    ],
+    "timelineMarkers": [
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.007",
+        "sourceFrame": 1
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.007",
+        "sourceFrame": 20
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION",
+        "sourceFrame": 28
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.008",
+        "sourceFrame": 37
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.008",
+        "sourceFrame": 55
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.001",
+        "sourceFrame": 63
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.001",
+        "sourceFrame": 72
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.001",
+        "sourceFrame": 96
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.002",
+        "sourceFrame": 104
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.010",
+        "sourceFrame": 113
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.010",
+        "sourceFrame": 142
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.003",
+        "sourceFrame": 150
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+        "sourceFrame": 159
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.011",
+        "sourceFrame": 190
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.004",
+        "sourceFrame": 198
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.012",
+        "sourceFrame": 207
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.012",
+        "sourceFrame": 234
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.005",
+        "sourceFrame": 242
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.013",
+        "sourceFrame": 251
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.013",
+        "sourceFrame": 313
+      }
+    ],
+    "splitAnimations": true,
+    "animationSource": "Mixamo Animation Collector / MC timeline markers",
+    "animationBoundary": "start-inclusive / next-start-exclusive; incoming clip owns NLA overlap",
+    "normalSpace": "view",
+    "normalStyle": "LEGACY",
+    "normalAxes": null,
+    "normalEncoding": "Workbench MatCap / Standard display",
+    "normalY": "up",
+    "warnings": [],
+    "animationFolders": [],
+    "animationFolder": "009_MC_mixamo.com.011"
+  }
+}

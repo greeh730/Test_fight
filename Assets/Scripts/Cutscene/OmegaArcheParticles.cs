@@ -138,6 +138,27 @@ namespace Combat.Cutscene
             _isAttentive = attentive;
         }
 
+        public void ClearAllImmediatelyForSkip()
+        {
+            StopAllCoroutines();
+            _isAttentive = false;
+            if (_motes != null)
+            {
+                for (int i = 0; i < _motes.Length; i++)
+                {
+                    if (_motes[i].Transform != null)
+                    {
+                        Destroy(_motes[i].Transform.gameObject);
+                    }
+                }
+                _motes = Array.Empty<MoteState>();
+            }
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                Destroy(transform.GetChild(i).gameObject);
+            }
+        }
+
         public void PulseOutward(float impulse)
         {
             if (_motes == null) return;

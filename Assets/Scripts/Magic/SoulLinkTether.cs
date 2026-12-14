@@ -369,6 +369,30 @@ namespace Magic
             return lr;
         }
 
+        public static void PropagateStun(EnemyAIController2D source, float duration)
+        {
+            if (!source || duration <= 0f || ActiveTethers.Count == 0) return;
+
+            var visited = new HashSet<ICombatEntity2D> { source };
+            var pending = new Queue<ICombatEntity2D>();
+            pending.Enqueue(source);
+            while (pending.Count > 0)
+            {
+                var current = pending.Dequeue();
+                foreach (var tether in ActiveTethers)
+                {
+                    if (!tether || !tether.ContainsEntity(current)) continue;
+                    bool fromA = ReferenceEquals(tether._targetA, current);
+                    var partner = fromA ? tether._targetB : tether._targetA;
+                    if (!IsTargetValid(partner) || !visited.Add(partner)) continue;
+
+                    tether.TriggerTransferPulse(fromA);
+                    if (partner is EnemyAIController2D enemy) enemy.ReceiveLinkedStun(duration);
+                    pending.Enqueue(partner);
+                }
+            }
+        }
+
         public static void PropagateHit(
             ICombatEntity2D source,
             AttackConfig attack,

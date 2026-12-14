@@ -408,7 +408,15 @@ namespace Combat.Cameras
             transform.position = new Vector3(newX + _shakeOffset.x, newY + _shakeOffset.y, transform.position.z);
         }
 
-        private Vector2 ComputeDesiredCursorOffset(Vector2 baseFocusPoint, Vector2 playerPos)
+        internal Vector2 SmoothCutsceneCursorOffset(Vector2 current, ref Vector2 velocity)
+        {
+            Vector2 desired = ComputeDesiredCursorOffset(Vector2.zero, Vector2.zero, cutscene: true);
+            float dt = Time.timeScale > 0.001f ? Time.deltaTime : Time.unscaledDeltaTime;
+            return Vector2.SmoothDamp(current, desired, ref velocity, Mathf.Max(0.01f, cursorSmoothTime),
+                Mathf.Infinity, Mathf.Clamp(dt, 0.0001f, 0.05f));
+        }
+
+        private Vector2 ComputeDesiredCursorOffset(Vector2 baseFocusPoint, Vector2 playerPos, bool cutscene = false)
         {
             if (!followCursor || cursorFollowWeight <= 0.001f)
             {
@@ -417,10 +425,10 @@ namespace Combat.Cameras
 
             if (Combat.UI.PauseMenuController.IsGamePaused || Combat.UI.CombatSettingsUI.IsAnyOpen || Time.timeScale <= 0.001f)
             {
-                return _currentCursorOffset;
+                return cutscene ? Vector2.zero : _currentCursorOffset;
             }
 
-            if (Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive)
+            if (!cutscene && Combat.Dialogue.DialogueManager.Instance != null && Combat.Dialogue.DialogueManager.Instance.IsDialogueActive)
             {
                 return Vector2.zero;
             }
@@ -439,14 +447,15 @@ namespace Combat.Cameras
             Vector2 camCenterBase = baseFocusPoint + offset;
             float halfH = targetCamera.orthographic
                 ? targetCamera.orthographicSize
-                : Mathf.Tan(targetCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * Mathf.Abs(transform.position.z - target.position.z);
+                : Mathf.Tan(targetCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) *
+                  Mathf.Abs(transform.position.z - (target ? target.position.z : 0f));
             float halfW = halfH * targetCamera.aspect;
 
             float ndcX = Mathf.Clamp((mouseScreen.x / Screen.width - 0.5f) * 2f, -1f, 1f);
             float ndcY = Mathf.Clamp((mouseScreen.y / Screen.height - 0.5f) * 2f, -1f, 1f);
 
             Vector2 mouseWorldFromBase = camCenterBase + new Vector2(ndcX * halfW, ndcY * halfH);
-            Vector2 fromPlayer = mouseWorldFromBase - playerPos;
+            Vector2 fromPlayer = cutscene ? new Vector2(ndcX * halfW, ndcY * halfH) : mouseWorldFromBase - playerPos;
             if (fromPlayer.magnitude <= cursorDeadRadius)
             {
                 return Vector2.zero;
@@ -455,7 +464,7 @@ namespace Combat.Cameras
             Vector2 rawOffset = fromPlayer * cursorFollowWeight;
             rawOffset.x = Mathf.Clamp(rawOffset.x, -maxCursorOffset.x, maxCursorOffset.x);
             rawOffset.y = Mathf.Clamp(rawOffset.y, -maxCursorOffset.y, maxCursorOffset.y);
-            return rawOffset;
+            return cutscene ? (Vector2)(targetCamera.transform.rotation * rawOffset) : rawOffset;
         }
 
         public static bool TryGetMouseScreenPosition(out Vector2 screenPos)
@@ -509,7 +518,7 @@ namespace Combat.Cameras
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.deltaTime;
+                elapsed += Time.unscaledDeltaTime;
                 float progress = elapsed / duration;
                 float currentIntensity = Mathf.Lerp(intensity, 0f, progress);
                 _shakeOffset = UnityEngine.Random.insideUnitCircle * currentIntensity;

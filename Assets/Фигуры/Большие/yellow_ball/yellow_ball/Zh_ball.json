@@ -1,0 +1,97 @@
+{
+  "frames": {
+    "Zh_ball.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5000000596046448,
+        "y": 0.49999988079071045
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 1,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "Zh_ball.png",
+      "normalFile": "Zh_ball_normal.png"
+    }
+  },
+  "meta": {
+    "app": "Pixel Egor",
+    "version": "17.11.0",
+    "format": "RGBA8888",
+    "sourceScene": "Scene",
+    "origin": "top-left",
+    "trimmed": false,
+    "fps": 24.0,
+    "frameStep": 1,
+    "directions": 1,
+    "pixelsPerUnit": 48.000007324219865,
+    "pairMethod": null,
+    "firstFacing": null,
+    "cameraFraming": "PIXELS",
+    "heroHeightPx": 96,
+    "canvasMode": "FIXED",
+    "canvasSize": {
+      "w": 200,
+      "h": 150
+    },
+    "ditherCellSize": 1,
+    "lighting": "STUDIO",
+    "unlit": true,
+    "metersPerUnit": 1.0,
+    "pixelsPerMeter": 48.000007324219865,
+    "palette": "NONE",
+    "images": [
+      {
+        "image": "Zh_ball.png",
+        "normal": "Zh_ball_normal.png",
+        "size": {
+          "w": 200,
+          "h": 150
+        }
+      }
+    ],
+    "frameTags": [
+      {
+        "name": "Zh_ball_d00",
+        "from": 0,
+        "to": 0,
+        "direction": "forward"
+      }
+    ],
+    "animationClips": [],
+    "timelineMarkers": [],
+    "splitAnimations": false,
+    "animationSource": null,
+    "animationBoundary": "start-inclusive / next-start-exclusive; incoming clip owns NLA overlap",
+    "normalSpace": "view",
+    "normalStyle": "LEGACY",
+    "normalAxes": null,
+    "normalEncoding": "Workbench MatCap / Standard display",
+    "normalY": "up",
+    "warnings": []
+  }
+}

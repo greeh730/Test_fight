@@ -19,6 +19,21 @@ namespace TestFight.Editor
         private Vector2 _scrollPos;
         private string _newCutsceneName = "IntroTrigger";
         private readonly Dictionary<int, bool> _stepFoldouts = new Dictionary<int, bool>();
+        private int _cameraFrameStep = -1;
+        private int _sceneActionStep = -1;
+        private double _sceneActionStart;
+        private double _sceneActionEnd;
+
+        private static readonly string[] DialogueTemplateOptions =
+            { "Выбрать шаблон…", "Роберт", "Драматург", "Вова" };
+
+        // Акценты из готовых реплик пролога.
+        private static readonly Color[] DialogueTemplateColors =
+        {
+            new Color32(11, 152, 30, 255),
+            new Color32(171, 12, 241, 255),
+            new Color(1f, 0.85f, 0.35f, 1f)
+        };
 
         [MenuItem("Tools/Cutscene/Cutscene Editor", priority = 30)]
         public static void OpenWindow()
@@ -32,12 +47,19 @@ namespace TestFight.Editor
         private void OnEnable()
         {
             Selection.selectionChanged += OnSelectionChanged;
+            SceneView.duringSceneGui += DrawCameraFrame;
+            SceneView.duringSceneGui += DrawSceneAction;
+            EditorApplication.update += RepaintSceneAction;
             TryPickFromSelectionOrScene();
         }
 
         private void OnDisable()
         {
             Selection.selectionChanged -= OnSelectionChanged;
+            SceneView.duringSceneGui -= DrawCameraFrame;
+            SceneView.duringSceneGui -= DrawSceneAction;
+            EditorApplication.update -= RepaintSceneAction;
+            SceneView.RepaintAll();
         }
 
         private void OnSelectionChanged()
@@ -71,6 +93,8 @@ namespace TestFight.Editor
         private void SetTargetCutscene(CutsceneTrigger2D trigger)
         {
             _targetCutscene = trigger;
+            _cameraFrameStep = -1;
+            _sceneActionStep = -1;
             _serializedCutscene = trigger != null ? new SerializedObject(trigger) : null;
         }
 
@@ -103,7 +127,7 @@ namespace TestFight.Editor
             DrawEventsSection();
 
             EditorGUILayout.EndScrollView();
-            _serializedCutscene.ApplyModifiedProperties();
+            if (_serializedCutscene.ApplyModifiedProperties()) SceneView.RepaintAll();
         }
 
         private void DrawTopBar()
@@ -132,6 +156,19 @@ namespace TestFight.Editor
             }
             EditorGUILayout.EndHorizontal();
 
+            var selected = Selection.activeGameObject;
+            if (selected != null && selected.scene.IsValid() &&
+                selected.TryGetComponent(out BoxCollider2D existingZone) && existingZone.isTrigger &&
+                !selected.TryGetComponent<CutsceneTrigger2D>(out _) &&
+                GUILayout.Button("Добавить катсцену на выбранный триггер"))
+            {
+                Vector2 size = existingZone.size;
+                var added = Undo.AddComponent<CutsceneTrigger2D>(selected);
+                existingZone.size = size;
+                added.cutsceneName = selected.name;
+                SetTargetCutscene(added);
+            }
+
             if (_targetCutscene != null)
             {
                 EditorGUILayout.BeginHorizontal();
@@ -141,12 +178,22 @@ namespace TestFight.Editor
                     SceneView.lastActiveSceneView?.FrameSelected();
                 }
 
-                EditorGUI.BeginDisabledGroup(!Application.isPlaying);
-                if (GUILayout.Button("Запустить сейчас (Play)", GUILayout.Width(165)))
+                if (CutscenePreview.IsActive && Application.isPlaying)
                 {
-                    _targetCutscene.PlayCutscene();
+                    if (GUILayout.Button("Выйти из предпросмотра"))
+                        EditorApplication.isPlaying = false;
                 }
-                EditorGUI.EndDisabledGroup();
+                else
+                {
+                    using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode && !Application.isPlaying))
+                    {
+                        if (GUILayout.Button(Application.isPlaying ? "Запустить сейчас" : "Предпросмотр с начала"))
+                        {
+                            if (Application.isPlaying) _targetCutscene.PlayCutscene();
+                            else CutscenePreview.Start(_targetCutscene);
+                        }
+                    }
+                }
                 EditorGUILayout.EndHorizontal();
             }
 
@@ -217,9 +264,16 @@ namespace TestFight.Editor
             EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("cutsceneName"), new GUIContent("Название"));
             EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("playOnce"), new GUIContent("Срабатывать 1 раз"));
             EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("playOnStart"), new GUIContent("Запуск при старте"));
+            EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("waitingEnemies"),
+                new GUIContent("Враги, ожидающие катсцену", "Перетащи врагов из Hierarchy. Выжившие получат ИИ после катсцены."), true);
             EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("lockPlayerControl"), new GUIContent("Блокировать управление"));
+            EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("teachFocusAfterDialogue"), new GUIContent("Практика фокуса после диалога"));
             EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("showLetterboxBars"), new GUIContent("Чёрные полосы (кино)"));
             EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("allowSkipWithEscape"), new GUIContent("Пропуск по Escape"));
+            var returnCamera = _serializedCutscene.FindProperty("returnCameraAtEnd");
+            EditorGUILayout.PropertyField(returnCamera, new GUIContent("Вернуть камеру в конце"));
+            if (returnCamera.boolValue)
+                EditorGUILayout.PropertyField(_serializedCutscene.FindProperty("cameraReturnDuration"), new GUIContent("Время возврата"));
 
             var box = _targetCutscene.GetComponent<BoxCollider2D>();
             if (box != null)
@@ -263,10 +317,59 @@ namespace TestFight.Editor
             if (GUILayout.Button("+ JoJo эффект")) AddStep(CutsceneStepType.JoJoOverlay);
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("+ Появление")) AddStep(CutsceneStepType.ShowActor);
+            if (GUILayout.Button("+ Исчезновение")) AddStep(CutsceneStepType.HideActor);
+            if (GUILayout.Button("+ Гибель")) AddStep(CutsceneStepType.KillActor);
+            if (GUILayout.Button("+ Молнии Роберта")) AddStep(CutsceneStepType.RobertLightning);
+            EditorGUILayout.EndHorizontal();
+            if (GUILayout.Button("+ Драматург бьёт Вову")) AddStep(CutsceneStepType.DramaturgLightning);
+
+            using (new EditorGUI.DisabledScope(Application.isPlaying))
+            {
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("+ Роберт"))
+                    AddActorPreset("Assets/Prefabs/EasterEggs/Robert_Guardian.prefab", "Роберт");
+                if (GUILayout.Button("+ Драматург"))
+                    AddActorPreset("Assets/Prefabs/Characters/Dramaturg_DarkArche.prefab", "Драматург");
+                EditorGUILayout.EndHorizontal();
+            }
+
             EditorGUILayout.EndVertical();
         }
 
-        private void AddStep(CutsceneStepType type)
+        private void AddActorPreset(string prefabPath, string actorName)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null) return;
+
+            var actors = EnsureChildGroup(_targetCutscene.transform, "Actors");
+            var actor = (GameObject)PrefabUtility.InstantiatePrefab(prefab, actors);
+            Undo.RegisterCreatedObjectUndo(actor, $"Добавить персонажа — {actorName}");
+            actor.name = actorName;
+            actor.transform.position = _targetCutscene.transform.position;
+            actor.SetActive(false);
+
+            // Use the prefab's artwork while the sequence drives the actor.
+            var robert = actor.GetComponent<EasterEggs.RobertGuardian2D>();
+            if (robert != null)
+            {
+                var settings = new SerializedObject(robert);
+                actor.transform.localScale = Vector3.one * settings.FindProperty("scaleMultiplier").floatValue;
+                settings.FindProperty("cutsceneActor").boolValue = true;
+                settings.ApplyModifiedProperties();
+            }
+            var speech = actor.GetComponent<Combat.Characters.DramaturgSpeechController>();
+            if (speech != null) Undo.DestroyObjectImmediate(speech);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(actor);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(actor.transform);
+
+            var step = AddStep(CutsceneStepType.ShowActor);
+            step.FindPropertyRelative("actor").objectReferenceValue = actor.transform;
+            step.FindPropertyRelative("stepLabel").stringValue = actorName;
+        }
+
+        private SerializedProperty AddStep(CutsceneStepType type)
         {
             SerializedProperty stepsProp = _serializedCutscene.FindProperty("steps");
             int idx = stepsProp.arraySize;
@@ -274,11 +377,15 @@ namespace TestFight.Editor
             SerializedProperty item = stepsProp.GetArrayElementAtIndex(idx);
 
             item.FindPropertyRelative("stepType").enumValueIndex = (int)type;
+            item.FindPropertyRelative("lightningCaster").objectReferenceValue = null;
+            item.FindPropertyRelative("dramaturgLightningTarget").objectReferenceValue = null;
+            item.FindPropertyRelative("lightningTargets").ClearArray();
             item.FindPropertyRelative("stepLabel").stringValue = "";
             item.FindPropertyRelative("waitForCompletion").boolValue = true;
             item.FindPropertyRelative("duration").floatValue = type == CutsceneStepType.CameraShake ? 0.35f : (type == CutsceneStepType.CameraRotate ? 2.6f : 1.0f);
             item.FindPropertyRelative("changeOrthoSize").boolValue = true;
             item.FindPropertyRelative("targetOrthoSize").floatValue = 5.5f;
+            item.FindPropertyRelative("minimumCameraWidth").floatValue = 0f;
             item.FindPropertyRelative("targetRotationZ").floatValue = 180f;
             item.FindPropertyRelative("zoomPulseAmount").floatValue = 1.1f;
             item.FindPropertyRelative("spawnDestroyAfter").floatValue = 3f;
@@ -291,21 +398,20 @@ namespace TestFight.Editor
             item.FindPropertyRelative("animatorMoveValue").floatValue = 1f;
             item.FindPropertyRelative("faceRight").boolValue = true;
             item.FindPropertyRelative("setActive").boolValue = true;
+            item.FindPropertyRelative("actor").objectReferenceValue = null;
+            item.FindPropertyRelative("usePlayerAsActor").boolValue = false;
+            item.FindPropertyRelative("placeActorOnShow").boolValue = false;
+            item.FindPropertyRelative("appearancePoint").objectReferenceValue = null;
             item.FindPropertyRelative("dialogueLines").ClearArray();
 
             if (type == CutsceneStepType.Dialogue)
             {
                 SerializedProperty lines = item.FindPropertyRelative("dialogueLines");
-                lines.InsertArrayElementAtIndex(0);
-                SerializedProperty l0 = lines.GetArrayElementAtIndex(0);
-                l0.FindPropertyRelative("speakerName").stringValue = "Персонаж";
-                l0.FindPropertyRelative("speakerColor").colorValue = new Color(1f, 0.85f, 0.35f, 1f);
-                l0.FindPropertyRelative("text").stringValue = "Текст реплики...";
-                l0.FindPropertyRelative("typingSpeed").floatValue = 38f;
-                l0.FindPropertyRelative("portraitScale").vector2Value = Vector2.one;
+                AppendDialogueLine(lines).FindPropertyRelative("text").stringValue = "Текст реплики...";
             }
 
             _stepFoldouts[idx] = true;
+            return item;
         }
 
         private void DrawStepsList()
@@ -372,6 +478,26 @@ namespace TestFight.Editor
                 {
                     EditorGUI.indentLevel++;
                     DrawStepBody(stepProp, type, i);
+                    using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                    {
+                        if (type == CutsceneStepType.MoveActor || type == CutsceneStepType.FaceDirection ||
+                            type == CutsceneStepType.ShowActor || type == CutsceneStepType.HideActor ||
+                            type == CutsceneStepType.KillActor || type == CutsceneStepType.PlayAnimation)
+                        {
+                            if (GUILayout.Button("Показать персонажа в Scene"))
+                            {
+                                _sceneActionStep = i;
+                                _sceneActionStart = EditorApplication.timeSinceStartup;
+                                _sceneActionEnd = _sceneActionStart + 1;
+                                SceneView.RepaintAll();
+                            }
+                        }
+                        if (GUILayout.Button("Предпросмотр только этого шага"))
+                        {
+                            _serializedCutscene.ApplyModifiedProperties();
+                            CutscenePreview.Start(_targetCutscene, i);
+                        }
+                    }
                     EditorGUI.indentLevel--;
                 }
 
@@ -383,7 +509,8 @@ namespace TestFight.Editor
         {
             EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("stepType"), new GUIContent("Тип шага"));
             EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("stepLabel"), new GUIContent("Заметка"));
-            EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("waitForCompletion"), new GUIContent("Ждать завершения (иначе параллельно)"));
+            if (type != CutsceneStepType.Dialogue)
+                EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("waitForCompletion"), new GUIContent("Ждать завершения (иначе параллельно)"));
 
             switch (type)
             {
@@ -407,6 +534,16 @@ namespace TestFight.Editor
 
                 case CutsceneStepType.Dialogue:
                     DrawDialogueFields(stepProp);
+                    break;
+
+                case CutsceneStepType.RobertLightning:
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("lightningCaster"), new GUIContent("Роберт (из Hierarchy)"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("lightningTargets"), new GUIContent("Враги-цели"), true);
+                    break;
+
+                case CutsceneStepType.DramaturgLightning:
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("lightningCaster"), new GUIContent("Драматург (из Hierarchy)"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("dramaturgLightningTarget"), new GUIContent("Вова (из Hierarchy)"));
                     break;
 
                 case CutsceneStepType.MoveActor:
@@ -433,6 +570,28 @@ namespace TestFight.Editor
                     EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("setActive"), new GUIContent("Активен"));
                     break;
 
+                case CutsceneStepType.HideActor:
+                    DrawDisappearanceActor(stepProp.FindPropertyRelative("actor"));
+                    break;
+
+                case CutsceneStepType.ShowActor:
+                case CutsceneStepType.KillActor:
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("actor"), new GUIContent("Персонаж"));
+                    if (type == CutsceneStepType.ShowActor)
+                    {
+                        var place = stepProp.FindPropertyRelative("placeActorOnShow");
+                        EditorGUILayout.PropertyField(place, new GUIContent("Появиться в заданной точке"));
+                        if (place.boolValue)
+                            EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("appearancePoint"), new GUIContent("Точка появления"));
+                    }
+                    else if (type == CutsceneStepType.KillActor)
+                    {
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("animatorTrigger"), new GUIContent("Триггер анимации (NPC)"));
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("animatorStateName"), new GUIContent("Или состояние Animator"));
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("duration"), new GUIContent("Пауза до скрытия"));
+                    }
+                    break;
+
                 case CutsceneStepType.UnityEventAction:
                     EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("onExecute"), new GUIContent("Событие"));
                     break;
@@ -453,6 +612,12 @@ namespace TestFight.Editor
                         EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnFallbackPos"), new GUIContent("Координаты XY"));
                     }
                     EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnDestroyAfter"), new GUIContent("Удалить через (сек, 0=нет)"));
+                    EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnFlightDuration"), new GUIContent("Время полёта"));
+                    if (stepProp.FindPropertyRelative("spawnFlightDuration").floatValue > 0f)
+                    {
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnFlightOffset"), new GUIContent("Смещение после полёта"));
+                        EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("spawnFlightArcHeight"), new GUIContent("Высота дуги"));
+                    }
                     break;
 
                 case CutsceneStepType.JoJoOverlay:
@@ -475,19 +640,19 @@ namespace TestFight.Editor
             {
                 CaptureCameraFromSceneView(stepProp, index);
             }
-            EditorGUI.BeginDisabledGroup(pointProp.objectReferenceValue == null);
-            if (GUILayout.Button("Показать в Scene View", GUILayout.Width(160)))
+            if (GUILayout.Button(_cameraFrameStep == index ? "Скрыть рамку" : "Показать рамку камеры"))
             {
-                var pt = (Transform)pointProp.objectReferenceValue;
-                if (pt != null && SceneView.lastActiveSceneView != null)
+                _cameraFrameStep = _cameraFrameStep == index ? -1 : index;
+                if (_cameraFrameStep >= 0 && SceneView.lastActiveSceneView &&
+                    TryGetCameraFrame(index, out var center, out var size, out var rotation))
                 {
-                    float ortho = stepProp.FindPropertyRelative("changeOrthoSize").boolValue
-                        ? stepProp.FindPropertyRelative("targetOrthoSize").floatValue
-                        : 5.5f;
-                    SceneView.lastActiveSceneView.LookAt(pt.position, Quaternion.identity, ortho * 2f);
+                    var corners = FrameCorners(center, size, rotation);
+                    var bounds = new Bounds(center, Vector3.zero);
+                    foreach (var corner in corners) bounds.Encapsulate(corner);
+                    SceneView.lastActiveSceneView.Frame(bounds, false);
                 }
+                SceneView.RepaintAll();
             }
-            EditorGUI.EndDisabledGroup();
             EditorGUILayout.EndHorizontal();
 
             if (pointProp.objectReferenceValue == null)
@@ -501,15 +666,149 @@ namespace TestFight.Editor
             {
                 EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("targetOrthoSize"), new GUIContent("Целевой OrthoSize"));
             }
+            EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("minimumCameraWidth"),
+                new GUIContent("Мин. ширина кадра", "В единицах сцены. 0 использует обычное кадрирование."));
             EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("duration"), new GUIContent("Время перелёта (сек)"));
             EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("easeCurve"), new GUIContent("Кривая"));
+        }
+
+        private bool TryGetCameraFrame(int index, out Vector3 center, out Vector2 size, out Quaternion rotation)
+        {
+            center = Vector3.zero;
+            size = Vector2.zero;
+            rotation = Quaternion.identity;
+            if (!_targetCutscene || index < 0 || index >= _targetCutscene.steps.Count) return false;
+            var step = _targetCutscene.steps[index];
+            if (step == null || step.stepType != CutsceneStepType.CameraMove) return false;
+
+            var camera = Camera.main;
+            float aspect = camera ? camera.aspect : 16f / 9f;
+            float defaultSize = camera ? camera.orthographicSize : 5.5f;
+            float ortho = defaultSize;
+            for (int i = 0; i <= index; i++)
+            {
+                var prior = _targetCutscene.steps[i];
+                if (prior == null) continue;
+                if (prior.stepType == CutsceneStepType.CameraReturnToPlayer) ortho = defaultSize;
+                else if (prior.stepType == CutsceneStepType.CameraMove)
+                {
+                    if (prior.changeOrthoSize) ortho = Mathf.Max(1f, prior.targetOrthoSize);
+                    ortho = Mathf.Max(ortho, prior.minimumCameraWidth / (2f * aspect));
+                }
+            }
+            center = step.cameraTargetPoint ? (Vector2)step.cameraTargetPoint.position : step.cameraFallbackPos;
+            size = 2f * ortho * new Vector2(aspect, 1f);
+            rotation = camera ? camera.transform.rotation : Quaternion.identity;
+            return true;
+        }
+
+        private static Vector3[] FrameCorners(Vector3 center, Vector2 size, Quaternion rotation)
+        {
+            float x = size.x * 0.5f;
+            float y = size.y * 0.5f;
+            return new[] {
+                center + rotation * new Vector3(-x, -y), center + rotation * new Vector3(-x, y),
+                center + rotation * new Vector3(x, y), center + rotation * new Vector3(x, -y)
+            };
+        }
+
+        private void DrawCameraFrame(SceneView view)
+        {
+            if (Event.current.type != EventType.Repaint ||
+                !TryGetCameraFrame(_cameraFrameStep, out var center, out var size, out var rotation)) return;
+            var corners = FrameCorners(center, size, rotation);
+            var outline = new Color(1f, 0.78f, 0.2f);
+            Handles.DrawSolidRectangleWithOutline(corners, new Color(1f, 0.78f, 0.2f, 0.055f), outline);
+            Handles.Label(corners[1], $"Кадр {_cameraFrameStep + 1} · {size.x:0.##} × {size.y:0.##}");
+        }
+
+        private void RepaintSceneAction()
+        {
+            if (_sceneActionStep >= 0 && EditorApplication.timeSinceStartup < _sceneActionEnd &&
+                !EditorApplication.isPlayingOrWillChangePlaymode)
+                SceneView.RepaintAll();
+        }
+
+        private void DrawSceneAction(SceneView view)
+        {
+            if (Event.current.type != EventType.Repaint || EditorApplication.isPlayingOrWillChangePlaymode ||
+                !_targetCutscene || _sceneActionStep < 0 || _sceneActionStep >= _targetCutscene.steps.Count) return;
+            var step = _targetCutscene.steps[_sceneActionStep];
+            if (step == null) return;
+            Transform actor = step.actor;
+            if (step.usePlayerAsActor)
+            {
+                foreach (var root in _targetCutscene.gameObject.scene.GetRootGameObjects())
+                {
+                    var player = root.GetComponentInChildren<Combat.Player.PlayerController2D>(true);
+                    if (!player) continue;
+                    actor = player.transform;
+                    break;
+                }
+            }
+            if (!actor) return;
+            var spriteRenderer = actor.GetComponentInChildren<SpriteRenderer>(true);
+            if (!spriteRenderer || !spriteRenderer.sprite) return;
+            Vector3 start = step.usePlayerAsActor ? _targetCutscene.transform.position : actor.position;
+            for (int i = 0; i < _sceneActionStep; i++)
+            {
+                var prior = _targetCutscene.steps[i];
+                if (prior == null || (step.usePlayerAsActor ? !prior.usePlayerAsActor && prior.actor != actor :
+                    prior.usePlayerAsActor || prior.actor != actor)) continue;
+                if (prior.stepType == CutsceneStepType.MoveActor)
+                    start = prior.moveTargetPoint ? prior.moveTargetPoint.position : (Vector3)prior.moveFallbackPos;
+                if (prior.stepType == CutsceneStepType.ShowActor && prior.placeActorOnShow && prior.appearancePoint)
+                    start = prior.appearancePoint.position;
+            }
+            Vector3 destination = start;
+            bool flip = spriteRenderer.flipX ^ (actor.lossyScale.x < 0);
+            if (step.stepType == CutsceneStepType.MoveActor)
+            {
+                destination = step.moveTargetPoint ? step.moveTargetPoint.position : (Vector3)step.moveFallbackPos;
+                if (step.autoFlipX && !Mathf.Approximately(destination.x, start.x)) flip = destination.x < start.x;
+                _sceneActionEnd = _sceneActionStart + Vector3.Distance(start, destination) / Mathf.Max(0.1f, step.moveSpeed) + 0.1;
+                using (new Handles.DrawingScope(new Color(0.25f, 1f, 0.65f)))
+                    Handles.DrawDottedLine(start, destination, 4f);
+                DrawActorSprite(spriteRenderer, actor, destination, flip, 0.35f);
+            }
+            else if (step.stepType == CutsceneStepType.ShowActor && step.placeActorOnShow && step.appearancePoint)
+                destination = start = step.appearancePoint.position;
+            else if (step.stepType == CutsceneStepType.FaceDirection)
+                flip = step.lookAtTarget ? step.lookAtTarget.position.x < start.x : !step.faceRight;
+
+            float distance = Mathf.Max(0.1f, step.moveSpeed) * (float)(EditorApplication.timeSinceStartup - _sceneActionStart);
+            DrawActorSprite(spriteRenderer, actor, Vector3.MoveTowards(start, destination, distance), flip, 0.85f);
+        }
+
+        private static void DrawActorSprite(SpriteRenderer renderer, Transform actor, Vector3 point, bool flip, float alpha)
+        {
+            var sprite = renderer.sprite;
+            Vector3 center = point + renderer.transform.TransformPoint(sprite.bounds.center) - actor.position;
+            Vector3 scale = renderer.transform.lossyScale;
+            float x = sprite.bounds.extents.x * Mathf.Abs(scale.x);
+            float y = sprite.bounds.extents.y * Mathf.Abs(scale.y);
+            var a = HandleUtility.WorldToGUIPoint(center + new Vector3(-x, y));
+            var b = HandleUtility.WorldToGUIPoint(center + new Vector3(x, -y));
+            var source = sprite.rect;
+            var texture = sprite.texture;
+            var uv = new Rect((flip ? source.xMax : source.xMin) / texture.width, source.yMin / texture.height,
+                (flip ? -source.width : source.width) / texture.width, source.height / texture.height);
+            Handles.BeginGUI();
+            Color original = GUI.color;
+            GUI.color = new Color(1, 1, 1, alpha);
+            GUI.DrawTextureWithTexCoords(Rect.MinMaxRect(a.x, a.y, b.x, b.y), texture, uv);
+            GUI.color = original;
+            Handles.EndGUI();
         }
 
         private void CaptureCameraFromSceneView(SerializedProperty stepProp, int index)
         {
             SceneView sv = SceneView.lastActiveSceneView;
-            Vector3 pos = sv != null ? new Vector3(sv.pivot.x, sv.pivot.y, 0f) : _targetCutscene.transform.position;
-            float ortho = sv != null ? Mathf.Clamp(sv.size * 0.5f, 2f, 20f) : 5.5f;
+            if (!sv || !sv.camera || !TryReadSceneFrame(sv.camera, Camera.main, out var pos, out var ortho))
+            {
+                ShowNotification(new GUIContent("Открой вид уровня в Scene и повтори запись."));
+                return;
+            }
 
             SerializedProperty pointProp = stepProp.FindPropertyRelative("cameraTargetPoint");
             Transform pt = (Transform)pointProp.objectReferenceValue;
@@ -527,8 +826,36 @@ namespace TestFight.Editor
             Undo.RecordObject(pt, "Update Camera Point");
             pt.position = pos;
             stepProp.FindPropertyRelative("changeOrthoSize").boolValue = true;
-            stepProp.FindPropertyRelative("targetOrthoSize").floatValue = Mathf.Round(ortho * 10f) / 10f;
+            stepProp.FindPropertyRelative("targetOrthoSize").floatValue = ortho;
+            _cameraFrameStep = index;
             EditorSceneManager.MarkSceneDirty(_targetCutscene.gameObject.scene);
+            SceneView.RepaintAll();
+        }
+
+        private static bool TryReadSceneFrame(Camera sceneCamera, Camera gameCamera, out Vector3 center, out float ortho)
+        {
+            center = Vector3.zero;
+            ortho = 0f;
+            var levelPlane = new Plane(Vector3.forward, Vector3.zero);
+            Vector3 right = gameCamera ? gameCamera.transform.right : Vector3.right;
+            Vector3 up = gameCamera ? gameCamera.transform.up : Vector3.up;
+            float aspect = gameCamera ? gameCamera.aspect : 16f / 9f;
+            var centerRay = sceneCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            if (!levelPlane.Raycast(centerRay, out float centerDistance)) return false;
+            center = centerRay.GetPoint(centerDistance);
+            float halfWidth = 0f;
+            float halfHeight = 0f;
+            for (int y = 0; y <= 1; y++)
+            for (int x = 0; x <= 1; x++)
+            {
+                var ray = sceneCamera.ViewportPointToRay(new Vector3(x, y));
+                if (!levelPlane.Raycast(ray, out float distance)) return false;
+                Vector3 offset = ray.GetPoint(distance) - center;
+                halfWidth = Mathf.Max(halfWidth, Mathf.Abs(Vector3.Dot(offset, right)));
+                halfHeight = Mathf.Max(halfHeight, Mathf.Abs(Vector3.Dot(offset, up)));
+            }
+            ortho = Mathf.Max(1f, Mathf.Max(halfHeight, halfWidth / aspect));
+            return true;
         }
 
         private void DrawActorSelector(SerializedProperty stepProp)
@@ -573,9 +900,44 @@ namespace TestFight.Editor
             EditorGUILayout.PropertyField(stepProp.FindPropertyRelative("animatorMoveValue"), new GUIContent("Значение параметра"));
         }
 
+        private void DrawDisappearanceActor(SerializedProperty actorProp)
+        {
+            var actors = new List<Transform> { null };
+            var names = new List<string> { "—" };
+            foreach (var root in _targetCutscene.gameObject.scene.GetRootGameObjects())
+            foreach (var actor in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!Combat.Characters.ActorDisappearance.TryGetAccent(actor, out _)) continue;
+                actors.Add(actor);
+                names.Add(actor.parent ? actor.parent.name + " / " + actor.name : actor.name);
+            }
+
+            int current = actors.IndexOf(actorProp.objectReferenceValue as Transform);
+            int selected = EditorGUILayout.Popup("Персонаж (Hierarchy)", current, names.ToArray());
+            if (selected >= 0 && selected != current) actorProp.objectReferenceValue = actors[selected];
+            EditorGUILayout.LabelField("Дрожь и схлопывание", "≈ 1 сек.");
+        }
+
         private void DrawDialogueFields(SerializedProperty stepProp)
         {
             SerializedProperty linesProp = stepProp.FindPropertyRelative("dialogueLines");
+            var actors = new List<Transform> { null };
+            var actorNames = new List<string> { "—" };
+            foreach (var root in _targetCutscene.gameObject.scene.GetRootGameObjects())
+            foreach (var actor in root.GetComponentsInChildren<Transform>(true))
+            {
+                bool dramaturg = actor.GetComponent<Combat.Characters.DramaturgEntityVisual>();
+                bool robert = actor.GetComponent<EasterEggs.RobertGuardian2D>() ||
+                    PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(actor.gameObject)
+                        .EndsWith("/Robert_Guardian.prefab", System.StringComparison.OrdinalIgnoreCase) &&
+                    PrefabUtility.IsAnyPrefabInstanceRoot(actor.gameObject) ||
+                    actor.name == "Роберт" && actor.GetComponent<SpriteRenderer>();
+                if (!dramaturg && !robert) continue;
+                actors.Add(actor);
+                actorNames.Add((dramaturg ? "Драматург" : "Роберт") + " · " +
+                    (actor.parent ? actor.parent.name + " / " : "") + actor.name);
+            }
+            string[] actorOptions = actorNames.ToArray();
 
             for (int i = 0; i < linesProp.arraySize; i++)
             {
@@ -584,6 +946,26 @@ namespace TestFight.Editor
 
                 EditorGUILayout.BeginHorizontal();
                 EditorGUILayout.LabelField($"Реплика {i + 1}", EditorStyles.boldLabel);
+                using (new EditorGUI.DisabledScope(i == 0))
+                {
+                    if (GUILayout.Button("↑", GUILayout.Width(23)))
+                    {
+                        linesProp.MoveArrayElement(i, i - 1);
+                        EditorGUILayout.EndHorizontal();
+                        EditorGUILayout.EndVertical();
+                        return;
+                    }
+                }
+                using (new EditorGUI.DisabledScope(i == linesProp.arraySize - 1))
+                {
+                    if (GUILayout.Button("↓", GUILayout.Width(23)))
+                    {
+                        linesProp.MoveArrayElement(i, i + 1);
+                        EditorGUILayout.EndHorizontal();
+                        EditorGUILayout.EndVertical();
+                        return;
+                    }
+                }
                 if (GUILayout.Button("✕", GUILayout.Width(22)))
                 {
                     linesProp.DeleteArrayElementAtIndex(i);
@@ -593,32 +975,63 @@ namespace TestFight.Editor
                 }
                 EditorGUILayout.EndHorizontal();
 
+                int template = EditorGUILayout.Popup("Шаблон", 0, DialogueTemplateOptions);
+                if (template > 0) ApplyDialogueTemplate(line, template);
+
+                var speaker = line.FindPropertyRelative("speakerActor");
+                int current = actors.IndexOf(speaker.objectReferenceValue as Transform);
+                int selected = EditorGUILayout.Popup("Кто говорит (Hierarchy)", current, actorOptions);
+                if (selected >= 0 && selected != current) speaker.objectReferenceValue = actors[selected];
+
                 EditorGUILayout.BeginHorizontal();
                 EditorGUILayout.PropertyField(line.FindPropertyRelative("speakerName"), new GUIContent("Имя"));
                 EditorGUILayout.PropertyField(line.FindPropertyRelative("speakerColor"), GUIContent.none, GUILayout.Width(55));
                 EditorGUILayout.EndHorizontal();
 
                 EditorGUILayout.PropertyField(line.FindPropertyRelative("text"), new GUIContent("Текст"));
-                EditorGUILayout.BeginHorizontal();
-                EditorGUILayout.PropertyField(line.FindPropertyRelative("portrait"), new GUIContent("Портрет"));
-                EditorGUILayout.PropertyField(line.FindPropertyRelative("portraitOnRight"), new GUIContent("Справа"), GUILayout.Width(130));
-                EditorGUILayout.EndHorizontal();
+                EditorGUILayout.PropertyField(line.FindPropertyRelative("textColor"), new GUIContent("Цвет текста"));
 
                 EditorGUILayout.PropertyField(line.FindPropertyRelative("autoAdvanceDelay"), new GUIContent("Автопереход (0 = клик)"));
                 EditorGUILayout.EndVertical();
             }
 
-            if (GUILayout.Button("+ Добавить реплику"))
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("+ Добавить реплику")) AppendDialogueLine(linesProp);
+            for (int template = 1; template < DialogueTemplateOptions.Length; template++)
             {
-                int idx = linesProp.arraySize;
-                linesProp.InsertArrayElementAtIndex(idx);
-                SerializedProperty nl = linesProp.GetArrayElementAtIndex(idx);
-                nl.FindPropertyRelative("speakerName").stringValue = "Персонаж";
-                nl.FindPropertyRelative("speakerColor").colorValue = new Color(1f, 0.85f, 0.35f, 1f);
-                nl.FindPropertyRelative("text").stringValue = "";
-                nl.FindPropertyRelative("typingSpeed").floatValue = 38f;
-                nl.FindPropertyRelative("portraitScale").vector2Value = Vector2.one;
+                if (GUILayout.Button("+ " + DialogueTemplateOptions[template]))
+                    ApplyDialogueTemplate(AppendDialogueLine(linesProp), template);
             }
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private static SerializedProperty AppendDialogueLine(SerializedProperty lines)
+        {
+            int index = lines.arraySize;
+            lines.InsertArrayElementAtIndex(index);
+            var line = lines.GetArrayElementAtIndex(index);
+            line.FindPropertyRelative("speakerName").stringValue = "Персонаж";
+            line.FindPropertyRelative("speakerColor").colorValue = new Color(1f, 0.85f, 0.35f, 1f);
+            line.FindPropertyRelative("textColor").colorValue = Color.clear;
+            line.FindPropertyRelative("text").stringValue = "";
+            line.FindPropertyRelative("speakerActor").objectReferenceValue = null;
+            line.FindPropertyRelative("frameStyle").enumValueIndex = 0;
+            line.FindPropertyRelative("typingSpeed").floatValue = 38f;
+            line.FindPropertyRelative("autoAdvanceDelay").floatValue = 0f;
+            line.FindPropertyRelative("eventTag").stringValue = "";
+            line.FindPropertyRelative("portrait").objectReferenceValue = null;
+            line.FindPropertyRelative("portraitOnRight").boolValue = true;
+            line.FindPropertyRelative("portraitScale").vector2Value = Vector2.one;
+            line.FindPropertyRelative("portraitOffset").vector2Value = Vector2.zero;
+            return line;
+        }
+
+        private static void ApplyDialogueTemplate(SerializedProperty line, int template)
+        {
+            Color accent = DialogueTemplateColors[template - 1];
+            line.FindPropertyRelative("speakerName").stringValue = DialogueTemplateOptions[template];
+            line.FindPropertyRelative("speakerColor").colorValue = accent;
+            line.FindPropertyRelative("textColor").colorValue = Color.Lerp(accent, Color.white, 0.4f);
         }
 
         private void DrawEventsSection()
@@ -655,6 +1068,11 @@ namespace TestFight.Editor
             CutsceneStepType.CameraRotate => "Переворот камеры",
             CutsceneStepType.SpawnPrefab => "Эффект / Взрыв",
             CutsceneStepType.JoJoOverlay => "JoJo эффект",
+            CutsceneStepType.ShowActor => "Появление персонажа",
+            CutsceneStepType.HideActor => "Исчезновение персонажа",
+            CutsceneStepType.KillActor => "Гибель персонажа",
+            CutsceneStepType.RobertLightning => "Уничтожение врагов Робертом",
+            CutsceneStepType.DramaturgLightning => "Драматург бьёт Вову",
             _ => type.ToString()
         };
     }

@@ -8,8 +8,8 @@ namespace Combat.Audio
     /// <summary>
     /// Централизованный звуковой менеджер игры Abyss of Emotions.
     /// Управляет воспроизведением звуков передвижения (ходьба, бег по Shift, прыжки),
-    /// ближнего боя (взмахи, парирование, удары в блок, оглушения),
-    /// реакций скелетов (4 вариации ударов, смерть) и 8 способностей Тактика.
+    /// ближнего боя (взмахи, парирование, удары в блок, оглушения) и
+    /// реакций скелетов (4 вариации ударов, смерть).
     /// </summary>
     [DisallowMultipleComponent]
     public class SoundManager : MonoBehaviour
@@ -96,10 +96,6 @@ namespace Combat.Audio
         [SerializeField] private AudioClip explosionClip;
 
         [Header("--- Magic & Effects Audio ---")]
-        [Tooltip("Звук успешного запуска фаербола")]
-        [SerializeField] private AudioClip fireballClip;
-        [Tooltip("Звук эффекта горения / пламени")]
-        [SerializeField] private AudioClip fireEffectClip;
         [Tooltip("Звук клубящегося дыма / тумана")]
         [SerializeField] private AudioClip smokeClip;
 
@@ -233,8 +229,6 @@ namespace Combat.Audio
             if (target.enemyStunClip == null) target.enemyStunClip = source.enemyStunClip;
             if (target.explosionClip == null) target.explosionClip = source.explosionClip;
             if (target.skeletonDeathClip == null) target.skeletonDeathClip = source.skeletonDeathClip;
-            if (target.fireballClip == null) target.fireballClip = source.fireballClip;
-            if (target.fireEffectClip == null) target.fireEffectClip = source.fireEffectClip;
             if (target.smokeClip == null) target.smokeClip = source.smokeClip;
             
 
@@ -377,10 +371,6 @@ namespace Combat.Audio
             if (skeletonDeathClip == null)
                 skeletonDeathClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/Skeleton_die/Смерть скелета.mp3");
 
-            if (fireballClip == null)
-                fireballClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/Fight/Файербол.mp3");
-            if (fireEffectClip == null)
-                fireEffectClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/Fight/Эффект огня.mp3");
             if (smokeClip == null)
                 smokeClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/Fight/Дым.mp3");
 
@@ -407,8 +397,6 @@ namespace Combat.Audio
 
             if (skeletonDeathClip == null) skeletonDeathClip = Resources.Load<AudioClip>("Sound/Skeleton_die/Смерть скелета");
 
-            if (fireballClip == null) fireballClip = Resources.Load<AudioClip>("Sound/Fight/Файербол");
-            if (fireEffectClip == null) fireEffectClip = Resources.Load<AudioClip>("Sound/Fight/Эффект огня");
             if (smokeClip == null) smokeClip = Resources.Load<AudioClip>("Sound/Fight/Дым");
 
             
@@ -583,24 +571,6 @@ namespace Combat.Audio
         // ==========================================
 
         /// <summary>
-        /// Воспроизводит звук успешного запуска фаербола (Файербол.mp3).
-        /// </summary>
-        public void PlayFireball(float volume = 1f)
-        {
-            if (fireballClip == null) EnsureClipsLoaded();
-            PlayClip(fireballClip, volume, 0.97f, 1.03f);
-        }
-
-        /// <summary>
-        /// Воспроизводит звук эффекта огня / горения (Эффект огня.mp3).
-        /// </summary>
-        public void PlayFireEffect(float volume = 1f, float minPitch = 0.95f, float maxPitch = 1.05f)
-        {
-            if (fireEffectClip == null) EnsureClipsLoaded();
-            PlayClip(fireEffectClip, volume, minPitch, maxPitch);
-        }
-
-        /// <summary>
         /// Воспроизводит звук клубящегося дыма / тумана (Дым.mp3).
         /// </summary>
         public void PlaySmoke(float volume = 1f, float minPitch = 0.95f, float maxPitch = 1.05f)
@@ -608,15 +578,6 @@ namespace Combat.Audio
             if (smokeClip == null) EnsureClipsLoaded();
             PlayClip(smokeClip, volume, minPitch, maxPitch);
         }
-
-        // ==========================================
-        // МАГИЧЕСКИЕ СПОСОБНОСТИ ТАКТИКА (MAGIC)
-        // ==========================================
-
-        /// <summary>
-        /// Воспроизводит заклинание Тактика по направлению компаса (8 способностей).
-        /// </summary>
-        
 
         // ==========================================
         // ВНУТРЕННИЙ ПУЛ ДЛЯ ОДНОКРАТНЫХ ЗВУКОВ

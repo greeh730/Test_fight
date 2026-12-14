@@ -36,11 +36,33 @@ namespace Combat.Dialogue
         private Action _onSequenceComplete;
         private Coroutine _autoAdvanceRoutine;
         private bool _isDialogueActive = false;
+        private int _sequenceStartFrame = -1;
+        private int _lastAdvanceFrame = -1;
 
         public bool IsDialogueActive => _isDialogueActive;
         public DialogueLine CurrentLine => _currentLine;
         public NonRepeatingDialoguePool ExplosionFailPool => explosionFailPool;
         public NonRepeatingDialoguePool SpellMissPool => spellMissPool;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance()
+        {
+            Instance = null;
+            OnDialogueActiveChanged = null;
+            OnLineStarted = null;
+            OnLineFinished = null;
+        }
+
+        public static DialogueManager EnsureExists()
+        {
+            if (Instance != null) return Instance;
+
+            Instance = FindAnyObjectByType<DialogueManager>(FindObjectsInactive.Include);
+            if (Instance != null) return Instance;
+
+            var go = new GameObject("[DialogueManager]");
+            return go.AddComponent<DialogueManager>();
+        }
 
         private void Awake()
         {
@@ -54,14 +76,7 @@ namespace Combat.Dialogue
                 return;
             }
 
-            if (dialogueUI == null)
-            {
-                dialogueUI = GetComponentInChildren<DialogueUI>();
-                if (dialogueUI == null)
-                {
-                    dialogueUI = FindAnyObjectByType<DialogueUI>();
-                }
-            }
+            ResolveUI(createIfMissing: false);
 
             if (explosionFailPool == null || explosionFailPool.TotalCount == 0)
             {
@@ -74,12 +89,21 @@ namespace Combat.Dialogue
             }
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
         private void Update()
         {
             if (!_isDialogueActive) return;
+            if (Time.frameCount == _sequenceStartFrame) return;
 
             // Если открыто главное меню настроек или пауза — не переключаем диалог
-            if (Combat.UI.PauseMenuController.IsGamePaused) return;
+            if (Combat.UI.PauseMenuController.IsGamePaused || Combat.UI.CombatSettingsUI.IsAnyOpen) return;
 
             if (IsAdvanceTriggered())
             {
@@ -138,6 +162,8 @@ namespace Combat.Dialogue
                 return;
             }
 
+            ResolveUI(createIfMissing: true);
+            _sequenceStartFrame = Time.frameCount;
             _onSequenceComplete = onComplete;
             SetDialogueActive(true);
             ShowNextQueuedLine();
@@ -204,10 +230,12 @@ namespace Combat.Dialogue
         public void AdvanceLine()
         {
             if (!_isDialogueActive) return;
+            if (Time.frameCount == _lastAdvanceFrame || Time.frameCount == _sequenceStartFrame) return;
+            _lastAdvanceFrame = Time.frameCount;
 
+            ResolveUI(createIfMissing: false);
             if (dialogueUI != null && dialogueUI.IsTyping)
             {
-                // Если текст еще печатается — мгновенно завершаем печать
                 dialogueUI.SkipTypewriter();
                 return;
             }
@@ -238,24 +266,59 @@ namespace Combat.Dialogue
             _currentLine = _lineQueue.Dequeue();
             OnLineStarted?.Invoke(_currentLine);
 
-            if (dialogueUI != null)
+            if (_currentLine != null && _currentLine.autoAdvanceDelay > 0f)
             {
-                dialogueUI.DisplayLine(_currentLine, () =>
-                {
-                    if (_currentLine != null && _currentLine.autoAdvanceDelay > 0f)
-                    {
-                        if (_autoAdvanceRoutine != null) StopCoroutine(_autoAdvanceRoutine);
-                        _autoAdvanceRoutine = StartCoroutine(AutoAdvanceRoutine(_currentLine.autoAdvanceDelay));
-                    }
-                });
+                if (_autoAdvanceRoutine != null) StopCoroutine(_autoAdvanceRoutine);
+                _autoAdvanceRoutine = StartCoroutine(AutoAdvanceAfterTypingRoutine(_currentLine, _currentLine.autoAdvanceDelay));
             }
         }
 
-        private IEnumerator AutoAdvanceRoutine(float delay)
+        private IEnumerator AutoAdvanceAfterTypingRoutine(DialogueLine expectedLine, float delay)
         {
-            yield return new WaitForSecondsRealtime(delay);
+            ResolveUI(createIfMissing: false);
+            while (dialogueUI != null && dialogueUI.IsTyping && _currentLine == expectedLine)
+            {
+                yield return null;
+            }
+            if (_currentLine != expectedLine || !_isDialogueActive)
+            {
+                _autoAdvanceRoutine = null;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < delay)
+            {
+                if (!Combat.UI.PauseMenuController.IsGamePaused && !Combat.UI.CombatSettingsUI.IsAnyOpen)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                }
+                yield return null;
+            }
+
             _autoAdvanceRoutine = null;
-            AdvanceLine();
+            if (_currentLine == expectedLine && _isDialogueActive)
+            {
+                AdvanceLine();
+            }
+        }
+
+        private void ResolveUI(bool createIfMissing)
+        {
+            if (dialogueUI != null) return;
+            dialogueUI = GetComponentInChildren<DialogueUI>(true)
+                ?? DialogueUI.Instance
+                ?? FindAnyObjectByType<DialogueUI>(FindObjectsInactive.Include);
+
+            if (dialogueUI == null && createIfMissing)
+            {
+                dialogueUI = DialogueUI.EnsureExists();
+            }
+        }
+
+        public void AssignUI(DialogueUI ui)
+        {
+            dialogueUI = ui;
         }
 
         /// <summary>
@@ -272,11 +335,6 @@ namespace Combat.Dialogue
             _lineQueue.Clear();
             _currentLine = null;
 
-            if (dialogueUI != null)
-            {
-                dialogueUI.SetVisible(false);
-            }
-
             SetDialogueActive(false);
 
             var callback = _onSequenceComplete;
@@ -290,11 +348,6 @@ namespace Combat.Dialogue
 
             _isDialogueActive = active;
             OnDialogueActiveChanged?.Invoke(_isDialogueActive);
-        }
-
-        public void AssignUI(DialogueUI ui)
-        {
-            dialogueUI = ui;
         }
     }
 }

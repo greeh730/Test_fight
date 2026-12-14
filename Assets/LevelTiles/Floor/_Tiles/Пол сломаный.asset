@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Script: {fileID: 11500000, guid: c8625f2b44cd426384939d55e29e35a5, type: 3}
   m_Name: "\u041F\u043E\u043B \u0441\u043B\u043E\u043C\u0430\u043D\u044B\u0439"
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_EditorClassIdentifier: Assembly-CSharp::Combat.Props.BreakableTerrainTile
   m_Sprite: {fileID: 21300000, guid: e45ffbb3d9cf2574c8793a2a4dac0c83, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
@@ -34,3 +34,4 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 2
+  debrisColor: {r: 0.1968, g: 0.1974, b: 0.1538, a: 1}

@@ -1,0 +1,133 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6107981428ab794f8856021dfa202a2, type: 3}
+  m_Name: "\u0411\u0430\u0437\u043E\u0432\u044B\u0439 \u0441\u0432\u0435\u0442"
+  m_EditorClassIdentifier: Assembly-CSharp::Combat.Environment.LevelLightingPool
+  scenePaths:
+  - Assets/Scenes/Fourth_Area.unity
+  - Assets/Scenes/Final_Boss.unity
+  - Assets/Scenes/PrologueScene.unity
+  - Assets/Scenes/VisualTestScene.unity
+  - Assets/Scenes/Third_Area.unity
+  - Assets/Scenes/Second_Area.unity
+  - Assets/Scenes/First_Area.unity
+  levels:
+  - {fileID: 102900000, guid: ee96691a4a534b1883e898db37d48a6c, type: 3}
+  - {fileID: 102900000, guid: 7b2ef8e121774b579d78b8feebea47bc, type: 3}
+  - {fileID: 102900000, guid: 1eaa22c9a4a3c1949a63f052433491fb, type: 3}
+  - {fileID: 102900000, guid: ce8942f264ca4bc46928b09ea05e4a5a, type: 3}
+  - {fileID: 102900000, guid: 1f1ca51606e14eb1939b8c9f25157ead, type: 3}
+  - {fileID: 102900000, guid: 9c235e944dba0694c92d7b57fc0c8d35, type: 3}
+  - {fileID: 102900000, guid: 53785e9e05bf4f34982bef43327f26e3, type: 3}
+  candles:
+    enabled: 1
+    color: {r: 0.735849, g: 0.40941733, b: 0, a: 1}
+    intensity: 2.57
+    innerRadius: 0.12
+    outerRadius: 1.78
+    falloff: 0.496
+    innerAngle: 360
+    outerAngle: 360
+    shadows: 1
+    shadowStrength: 0.75
+    shadowSoftness: 0.3
+    volumetric: 0
+    volumeStrength: 1
+    flicker: 1
+    intensityAmplitude: 0.05
+    radiusAmplitude: 0.07
+    positionJitter: 0.012
+    speed: 8.72
+    crackleSharpness: 0.25
+    stepRateHz: 12
+    seedOffset: 0
+  torches:
+    enabled: 1
+    color: {r: 0.7735849, g: 0.38350335, b: 0, a: 1}
+    intensity: 4.14
+    innerRadius: 0.25
+    outerRadius: 3.4
+    falloff: 0.236
+    innerAngle: 360
+    outerAngle: 360
+    shadows: 1
+    shadowStrength: 0.75
+    shadowSoftness: 0.3
+    volumetric: 0
+    volumeStrength: 1
+    flicker: 1
+    intensityAmplitude: 0.08
+    radiusAmplitude: 0.12
+    positionJitter: 0.025
+    speed: 7.7
+    crackleSharpness: 0.4
+    stepRateHz: 14
+    seedOffset: 0
+  world:
+    enabled: 1
+    color: {r: 0.72, g: 0.8, b: 0.96, a: 1}
+    intensity: 0.38
+  background:
+    enabled: 1
+    color: {r: 0.45, g: 0.58, b: 0.88, a: 1}
+    intensity: 0.22
+  characters:
+    enabled: 1
+    color: {r: 1, g: 1, b: 1, a: 1}
+    intensity: 0.85
+  ivo:
+    enabled: 1
+    color: {r: 0.98823535, g: 0.8352942, b: 0, a: 1}
+    intensity: 1.95
+    innerRadius: 0.42
+    outerRadius: 7.9
+    falloff: 0.64
+    innerAngle: 360
+    outerAngle: 360
+    shadows: 1
+    shadowStrength: 0.78
+    shadowSoftness: 0.3
+    volumetric: 0
+    volumeStrength: 1
+  robert:
+    enabled: 1
+    color: {r: 1, g: 0.2, b: 0.1, a: 1}
+    intensity: 1.4
+    innerRadius: 0
+    outerRadius: 5
+    falloff: 0.5
+    innerAngle: 360
+    outerAngle: 360
+    shadows: 1
+    shadowStrength: 0.75
+    shadowSoftness: 0.3
+    volumetric: 0
+    volumeStrength: 1
+  dramaturg:
+    enabled: 1
+    color: {r: 0.389, g: 0.124, b: 0.7, a: 1}
+    intensity: 0.72
+    innerRadius: 0.35
+    outerRadius: 3.4
+    falloff: 0.6
+    innerAngle: 360
+    outerAngle: 360
+    shadows: 1
+    shadowStrength: 0.75
+    shadowSoftness: 0.3
+    volumetric: 0
+    volumeStrength: 1
+    tenseColor: {r: 0.716, g: 0.076, b: 0.238, a: 1}
+    pulse: 0.18
+    speed: 2.1
+    speechIntensity: 0.75
+    speechRadius: 0.9

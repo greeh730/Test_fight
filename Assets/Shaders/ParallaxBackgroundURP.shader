@@ -55,6 +55,8 @@ Shader "Custom/ParallaxBackgroundURP"
             Texture2D _MainTex;
             SamplerState sampler_MainTex;
 
+            float _AbyssDisableDarkening;
+
             CBUFFER_START(UnityPerMaterial)
                 float4 _WallTint;
                 float4 _VoidTopColor;
@@ -90,6 +92,11 @@ Shader "Custom/ParallaxBackgroundURP"
                 // 3. Семплирование спрайта Background_2 (горизонтальный тайлинг без артефактов)
                 half4 wallTex = _MainTex.Sample(sampler_MainTex, wallUV);
                 half3 wallCol = wallTex.rgb * _WallTint.rgb;
+
+                if (_AbyssDisableDarkening > 0.5)
+                {
+                    return half4(wallCol, 1.0);
+                }
 
                 // 4. Вертикальное экранное затемнение краев ("по краям fade in и fade out по высоте")
                 // Плавное появление снизу (Fade In из глубокой тьмы бездны)

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static Combat.Props.ShopUpgrade2D;
 
 namespace Combat.Save
 {
@@ -20,12 +21,28 @@ namespace Combat.Save
         public float posY;
         public float health = 100f;
         public float maxHealth = 100f;
-        public float stamina = 100f;
-        public float maxStamina = 100f;
-        public bool isExhausted = false;
         public bool isDead = false;
-        public int currentStance = 0; // 0 = Normal, 1 = Tactician
         public float facingDirection = 1f;
+        public int healthUpgrades;
+        public int damageUpgrades;
+        public int speedUpgrades;
+        public int archeBalance;
+        public string[] collectedArcheCells;
+        public string[] purchasedShopUpgrades;
+        public bool astralUnlocked;
+        public bool soulLinkUnlocked;
+        public bool hasCustomShopTotals;
+        public BonusValues healthShopTotal;
+        public BonusValues damageShopTotal;
+        public BonusValues speedShopTotal;
+
+        public BonusValues GetShopTotal(UpgradeKind kind, int count, BonusValues saved)
+        {
+            if (hasCustomShopTotals) return saved;
+            var defaults = DefaultBonuses(kind);
+            count = Mathf.Max(0, count);
+            return new BonusValues(defaults.first * count, defaults.second * count, defaults.third * count);
+        }
 
         public Vector2 Position
         {

@@ -1,0 +1,835 @@
+{
+  "frames": {
+    "STN_left_f0063.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 63,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 1,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0063.png",
+      "normalFile": "STN_left_f0063_normal.png"
+    },
+    "STN_left_f0064.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 64,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 2,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0064.png",
+      "normalFile": "STN_left_f0064_normal.png"
+    },
+    "STN_left_f0065.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 65,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 3,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0065.png",
+      "normalFile": "STN_left_f0065_normal.png"
+    },
+    "STN_left_f0066.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 66,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 4,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0066.png",
+      "normalFile": "STN_left_f0066_normal.png"
+    },
+    "STN_left_f0067.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 67,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 5,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0067.png",
+      "normalFile": "STN_left_f0067_normal.png"
+    },
+    "STN_left_f0068.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 68,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 6,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0068.png",
+      "normalFile": "STN_left_f0068_normal.png"
+    },
+    "STN_left_f0069.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 69,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 7,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0069.png",
+      "normalFile": "STN_left_f0069_normal.png"
+    },
+    "STN_left_f0070.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 70,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 8,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0070.png",
+      "normalFile": "STN_left_f0070_normal.png"
+    },
+    "STN_left_f0071.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 71,
+      "direction": 0,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 9,
+      "animationPhase": "clip",
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": "left",
+      "file": "STN_left_f0071.png",
+      "normalFile": "STN_left_f0071_normal.png"
+    },
+    "STN_right_f0063.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 63,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 1,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0063.png",
+      "normalFile": "STN_right_f0063_normal.png"
+    },
+    "STN_right_f0064.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 64,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 2,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0064.png",
+      "normalFile": "STN_right_f0064_normal.png"
+    },
+    "STN_right_f0065.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 65,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 3,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0065.png",
+      "normalFile": "STN_right_f0065_normal.png"
+    },
+    "STN_right_f0066.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 66,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 4,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0066.png",
+      "normalFile": "STN_right_f0066_normal.png"
+    },
+    "STN_right_f0067.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 67,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 5,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0067.png",
+      "normalFile": "STN_right_f0067_normal.png"
+    },
+    "STN_right_f0068.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 68,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 6,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0068.png",
+      "normalFile": "STN_right_f0068_normal.png"
+    },
+    "STN_right_f0069.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 69,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 7,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0069.png",
+      "normalFile": "STN_right_f0069_normal.png"
+    },
+    "STN_right_f0070.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 70,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 8,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0070.png",
+      "normalFile": "STN_right_f0070_normal.png"
+    },
+    "STN_right_f0071.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 71,
+      "direction": 1,
+      "animation": "MC_SEQ_MC_TRANSITION.001",
+      "animationId": "mc_0004",
+      "animationFrame": 9,
+      "animationPhase": "clip",
+      "angle": 180.0,
+      "mirrored": false,
+      "facing": "right",
+      "file": "STN_right_f0071.png",
+      "normalFile": "STN_right_f0071_normal.png"
+    }
+  },
+  "meta": {
+    "app": "Pixel Egor",
+    "version": "17.10.0",
+    "format": "RGBA8888",
+    "sourceScene": "Scene",
+    "origin": "top-left",
+    "trimmed": false,
+    "fps": 24.0,
+    "frameStep": 1,
+    "directions": 2,
+    "pixelsPerUnit": 20.415711774277458,
+    "pairMethod": "RENDER",
+    "firstFacing": "left",
+    "cameraFraming": "PIXELS",
+    "heroHeightPx": 110,
+    "canvasMode": "FIXED",
+    "canvasSize": {
+      "w": 200,
+      "h": 150
+    },
+    "ditherCellSize": 1,
+    "lighting": "STUDIO",
+    "metersPerUnit": 1.0,
+    "pixelsPerMeter": 20.415711774277458,
+    "palette": "NONE",
+    "images": [],
+    "frameTags": [
+      {
+        "name": "STN_left",
+        "from": 0,
+        "to": 8,
+        "direction": "forward"
+      },
+      {
+        "name": "Переход_left_mc_0004",
+        "from": 0,
+        "to": 8,
+        "direction": "forward",
+        "animationId": "mc_0004",
+        "view": "left"
+      },
+      {
+        "name": "STN_right",
+        "from": 9,
+        "to": 17,
+        "direction": "forward"
+      },
+      {
+        "name": "Переход_right_mc_0004",
+        "from": 9,
+        "to": 17,
+        "direction": "forward",
+        "animationId": "mc_0004",
+        "view": "right"
+      }
+    ],
+    "animationClips": [
+      {
+        "id": "mc_0004",
+        "name": "MC_SEQ_MC_TRANSITION.001",
+        "markerName": "MC:MC_SEQ_MC_TRANSITION.001",
+        "sourceFrameStart": 63,
+        "sourceFrameEnd": 71,
+        "returnStart": null,
+        "kind": "transition",
+        "sourceAction": "MC_SEQ_MC_TRANSITION.001",
+        "displayName": "Переход",
+        "nameSource": "timeline-marker",
+        "folder": "004_Переход"
+      }
+    ],
+    "timelineMarkers": [
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.007",
+        "sourceFrame": 1
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.007",
+        "sourceFrame": 20
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION",
+        "sourceFrame": 28
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.008",
+        "sourceFrame": 37
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.008",
+        "sourceFrame": 55
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.001",
+        "sourceFrame": 63
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.001",
+        "sourceFrame": 72
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.001",
+        "sourceFrame": 96
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.002",
+        "sourceFrame": 104
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.010",
+        "sourceFrame": 113
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.010",
+        "sourceFrame": 142
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.003",
+        "sourceFrame": 150
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.011",
+        "sourceFrame": 159
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.011",
+        "sourceFrame": 190
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.004",
+        "sourceFrame": 198
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.012",
+        "sourceFrame": 207
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.012",
+        "sourceFrame": 234
+      },
+      {
+        "name": "MC:MC_SEQ_MC_TRANSITION.005",
+        "sourceFrame": 242
+      },
+      {
+        "name": "MC:MC_SEQ_MC_RETURN_MC_mixamo.com.013",
+        "sourceFrame": 251
+      },
+      {
+        "name": "MC:RETURN:MC_RETURN_MC_mixamo.com.013",
+        "sourceFrame": 313
+      }
+    ],
+    "splitAnimations": true,
+    "animationSource": "Mixamo Animation Collector / MC timeline markers",
+    "animationBoundary": "start-inclusive / next-start-exclusive; incoming clip owns NLA overlap",
+    "normalSpace": "view",
+    "normalStyle": "LEGACY",
+    "normalAxes": null,
+    "normalEncoding": "Workbench MatCap / Standard display",
+    "normalY": "up",
+    "warnings": [],
+    "animationFolders": [],
+    "animationFolder": "004_Переход"
+  }
+}

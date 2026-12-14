@@ -56,6 +56,8 @@ Shader "Custom/SpriteLitEdgeFade"
 
             #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Lit2DCommon.hlsl"
 
+            float _AbyssDisableDarkening;
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 float _FadeStart;
@@ -76,6 +78,13 @@ Shader "Custom/SpriteLitEdgeFade"
 
             half4 LitFragment(Varyings input) : SV_Target
             {
+                if (_AbyssDisableDarkening > 0.5)
+                {
+                    half4 unlit = input.color * SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                    if (unlit.a == 0.0) discard;
+                    return unlit;
+                }
+
                 float fade = smoothstep(_FadeEnd, _FadeStart, input.uv.y);
                 half4 tint = input.color;
                 tint.rgb *= fade;
@@ -166,6 +175,8 @@ Shader "Custom/SpriteLitEdgeFade"
             #pragma multi_compile_instancing
             #pragma multi_compile _ DEBUG_DISPLAY SKINNED_SPRITE
 
+            float _AbyssDisableDarkening;
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 float _FadeStart;
@@ -185,7 +196,7 @@ Shader "Custom/SpriteLitEdgeFade"
 
             half4 UnlitFragment(Varyings input) : SV_Target
             {
-                float fade = smoothstep(_FadeEnd, _FadeStart, input.uv.y);
+                float fade = _AbyssDisableDarkening > 0.5 ? 1.0 : smoothstep(_FadeEnd, _FadeStart, input.uv.y);
                 half4 tint = input.color;
                 tint.rgb *= fade;
                 return CommonUnlitFragment(input, tint);

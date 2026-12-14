@@ -86,13 +86,20 @@ namespace TestFight.Editor
         private void OnEnable()
         {
             SceneView.duringSceneGui += OnSceneGUI;
+            LevelDarkeningToggle.StateChanged += OnDarkeningStateChanged;
             RefreshFoldersAndSprites();
         }
 
         private void OnDisable()
         {
             SceneView.duringSceneGui -= OnSceneGUI;
+            LevelDarkeningToggle.StateChanged -= OnDarkeningStateChanged;
             _isDraggingRect = false;
+        }
+
+        private void OnDarkeningStateChanged(bool _)
+        {
+            Repaint();
         }
 
         public void RefreshFoldersAndSprites()
@@ -214,6 +221,9 @@ namespace TestFight.Editor
         private void OnGUI()
         {
             _mainScroll = EditorGUILayout.BeginScrollView(_mainScroll);
+
+            LevelDarkeningToggle.DrawEditorToggleButton();
+            EditorGUILayout.Space(4);
 
             DrawSourceSection();
             EditorGUILayout.Space(6);

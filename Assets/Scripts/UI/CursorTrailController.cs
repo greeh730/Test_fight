@@ -100,7 +100,7 @@ namespace Combat.UI
 
         private void Update()
         {
-            if (Magic.SoulLinkSpell.IsSelectingTargets)
+            if (PauseMenuController.IsGamePaused || Magic.SoulLinkSpell.IsSelectingTargets)
             {
                 if (_isHolding)
                 {

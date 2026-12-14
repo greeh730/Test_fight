@@ -1,0 +1,96 @@
+{
+  "frames": {
+    "bochka.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 150
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42,
+      "page": null,
+      "sourceFrame": 37,
+      "direction": 0,
+      "animation": null,
+      "animationId": null,
+      "animationFrame": null,
+      "animationPhase": null,
+      "angle": 0.0,
+      "mirrored": false,
+      "facing": null,
+      "file": "bochka.png",
+      "normalFile": "bochka_normal.png"
+    }
+  },
+  "meta": {
+    "app": "Pixel Egor",
+    "version": "17.10.0",
+    "format": "RGBA8888",
+    "sourceScene": "Scene",
+    "origin": "top-left",
+    "trimmed": false,
+    "fps": 24.0,
+    "frameStep": 1,
+    "directions": 1,
+    "pixelsPerUnit": 20.557113265111276,
+    "pairMethod": null,
+    "firstFacing": null,
+    "cameraFraming": "PIXELS",
+    "heroHeightPx": 60,
+    "canvasMode": "FIXED",
+    "canvasSize": {
+      "w": 200,
+      "h": 150
+    },
+    "ditherCellSize": 1,
+    "lighting": "STUDIO",
+    "metersPerUnit": 1.0,
+    "pixelsPerMeter": 20.557113265111276,
+    "palette": "NONE",
+    "images": [
+      {
+        "image": "bochka.png",
+        "normal": "bochka_normal.png",
+        "size": {
+          "w": 200,
+          "h": 150
+        }
+      }
+    ],
+    "frameTags": [
+      {
+        "name": "bochka_d00",
+        "from": 0,
+        "to": 0,
+        "direction": "forward"
+      }
+    ],
+    "animationClips": [],
+    "timelineMarkers": [],
+    "splitAnimations": false,
+    "animationSource": null,
+    "animationBoundary": "start-inclusive / next-start-exclusive; incoming clip owns NLA overlap",
+    "normalSpace": "view",
+    "normalStyle": "LEGACY",
+    "normalAxes": null,
+    "normalEncoding": "Workbench MatCap / Standard display",
+    "normalY": "up",
+    "warnings": []
+  }
+}

@@ -40,18 +40,41 @@ namespace Combat.UI
         [SerializeField, Range(0.35f, 1.3f)] private float outerRadiusAtZeroHp = 1.04f;
         [SerializeField, Range(0f, 0.35f)] private float edgeNoiseAmount = 0.14f;
 
-        [Header("--- Dynamics & Heartbeat ---")]
+        [Header("--- Dynamics & Breathing ---")]
         [SerializeField, Range(0.4f, 2f)] private float severityCurvePower = 0.85f;
         [SerializeField] private float fadeLerpSpeed = 8f;
-        [SerializeField, Range(0f, 0.5f)] private float pulseStartRatio = 0.35f;
-        [SerializeField] private float minPulseSpeed = 2.4f;
-        [SerializeField] private float maxPulseSpeed = 5.4f;
         [SerializeField, Range(0f, 0.25f)] private float pulseAlphaBoost = 0.08f;
 
+        [Header("--- Hit Flicker & Wink ---")]
+        [Tooltip("Длительность вспышки/подмигивания виньетки при каждом ударе.")]
+        [SerializeField, Range(0.1f, 1.5f)] private float hitFlashDuration = 0.50f;
+        [Tooltip("Частота мерцания внутри вспышки удара (кол-во полуволн).")]
+        [SerializeField, Range(0.5f, 8f)] private float hitFlickerCycles = 2.5f;
+        [Tooltip("Сила появления виньетки при ударе, пока HP >= 50%.")]
+        [SerializeField, Range(0.05f, 1f)] private float hitSeverityAboveThreshold = 0.52f;
+        [Tooltip("Сила подмигивания виньетки при ударе, когда HP уже < 50%.")]
+        [SerializeField, Range(0.05f, 1f)] private float hitWinkSeverityBoost = 0.45f;
+        [Tooltip("Дополнительный всплеск прозрачности при ударе/подмигивании.")]
+        [SerializeField, Range(0f, 0.8f)] private float hitWinkAlphaBoost = 0.48f;
+
+        [Header("--- Heal Flicker (Green) ---")]
+        [Tooltip("Длительность зелёного мерцания виньетки при любом лечении.")]
+        [SerializeField, Range(0.1f, 1.5f)] private float healFlashDuration = 0.65f;
+        [Tooltip("Частота мерцания внутри зелёной вспышки лечения.")]
+        [SerializeField, Range(0.5f, 8f)] private float healFlickerCycles = 3.0f;
+        [SerializeField] private Color healDarkColor = new Color(0.06f, 0.68f, 0.22f, 1f);
+        [SerializeField] private Color healBrightColor = new Color(0.28f, 1.0f, 0.46f, 1f);
+        [SerializeField, Range(0.05f, 1f)] private float healSeverity = 0.62f;
+        [SerializeField, Range(0f, 0.9f)] private float healAlphaBoost = 0.58f;
+
         private Material _runtimeMaterial;
+        private PlayerBreathingGlow2D _breathingGlow;
         private float _targetSeverity;
         private float _currentSeverity;
         private float _currentHpRatio = 1f;
+        private float _prevHealth = -1f;
+        private float _hitFlashElapsed = 999f;
+        private float _healFlashElapsed = 999f;
 
         private static readonly int SeverityProp = Shader.PropertyToID("_Severity");
         private static readonly int InnerRadiusProp = Shader.PropertyToID("_InnerRadius");
@@ -79,6 +102,7 @@ namespace Combat.UI
 
         private void OnEnable()
         {
+            if (_instance == null) _instance = this;
             FindPlayerHealth();
             SubscribeEvents();
             RefreshFromHealth(instant: true);
@@ -133,6 +157,19 @@ namespace Combat.UI
                 _currentSeverity = 0f;
             }
 
+            if (_hitFlashElapsed < hitFlashDuration)
+            {
+                _hitFlashElapsed += Time.unscaledDeltaTime;
+            }
+
+            if (_healFlashElapsed < healFlashDuration)
+            {
+                _healFlashElapsed += Time.unscaledDeltaTime;
+            }
+        }
+
+        private void LateUpdate()
+        {
             ApplyVisuals(_currentSeverity);
         }
 
@@ -213,6 +250,8 @@ namespace Combat.UI
             {
                 playerHealth = FindAnyObjectByType<PlayerHealth2D>();
             }
+
+            _breathingGlow = playerHealth != null ? playerHealth.GetComponent<PlayerBreathingGlow2D>() : null;
         }
 
         private void SubscribeEvents()
@@ -221,6 +260,10 @@ namespace Combat.UI
             {
                 playerHealth.onHealthChanged.RemoveListener(HandleHealthChanged);
                 playerHealth.onHealthChanged.AddListener(HandleHealthChanged);
+                playerHealth.onDamaged.RemoveListener(HandleDamaged);
+                playerHealth.onDamaged.AddListener(HandleDamaged);
+                playerHealth.onHealed.RemoveListener(HandleHealed);
+                playerHealth.onHealed.AddListener(HandleHealed);
                 playerHealth.onDeath.RemoveListener(HandleDeath);
                 playerHealth.onDeath.AddListener(HandleDeath);
                 playerHealth.onRespawn.RemoveListener(HandleRespawn);
@@ -238,6 +281,8 @@ namespace Combat.UI
             if (playerHealth != null)
             {
                 playerHealth.onHealthChanged.RemoveListener(HandleHealthChanged);
+                playerHealth.onDamaged.RemoveListener(HandleDamaged);
+                playerHealth.onHealed.RemoveListener(HandleHealed);
                 playerHealth.onDeath.RemoveListener(HandleDeath);
                 playerHealth.onRespawn.RemoveListener(HandleRespawn);
             }
@@ -248,7 +293,33 @@ namespace Combat.UI
 
         private void HandleHealthChanged(float current, float max)
         {
+            if (_prevHealth >= 0f && current > _prevHealth + 0.01f)
+            {
+                TriggerHealFlash();
+            }
+            _prevHealth = current;
             EvaluateTargetSeverity(current, max);
+        }
+
+        private void HandleDamaged()
+        {
+            TriggerHitFlash();
+        }
+
+        private void HandleHealed()
+        {
+            TriggerHealFlash();
+        }
+
+        public void TriggerHitFlash()
+        {
+            _hitFlashElapsed = 0f;
+        }
+
+        public void TriggerHealFlash()
+        {
+            _healFlashElapsed = 0f;
+            _hitFlashElapsed = hitFlashDuration;
         }
 
         private void HandleDeath()
@@ -281,7 +352,35 @@ namespace Combat.UI
         {
             if (vignetteImage == null || canvasGroup == null) return;
 
-            bool visible = severity > 0.001f;
+            float hitWave = 0f;
+            if (_hitFlashElapsed < hitFlashDuration && hitFlashDuration > 0.001f)
+            {
+                float normT = Mathf.Clamp01(_hitFlashElapsed / hitFlashDuration);
+                float attackIn = Mathf.Clamp01(normT / 0.06f);
+                float decayOut = Mathf.Pow(1f - normT, 1.2f);
+                float flicker = 0.52f + 0.48f * Mathf.Abs(Mathf.Cos(normT * hitFlickerCycles * Mathf.PI));
+                hitWave = attackIn * decayOut * flicker;
+            }
+
+            float healWave = 0f;
+            if (_healFlashElapsed < healFlashDuration && healFlashDuration > 0.001f)
+            {
+                float normT = Mathf.Clamp01(_healFlashElapsed / healFlashDuration);
+                float attackIn = Mathf.Clamp01(normT / 0.06f);
+                float decayOut = Mathf.Pow(1f - normT, 1.2f);
+                float flicker = 0.48f + 0.52f * Mathf.Abs(Mathf.Cos(normT * healFlickerCycles * Mathf.PI));
+                healWave = attackIn * decayOut * flicker;
+            }
+
+            bool isPersistentActive = _currentHpRatio < healthThreshold || severity > 0.001f;
+            float hitSeverityAdd = isPersistentActive
+                ? hitWave * hitWinkSeverityBoost
+                : hitWave * hitSeverityAboveThreshold;
+            float healSeverityAdd = healWave * healSeverity;
+
+            float effectiveSeverity = Mathf.Clamp01(severity + Mathf.Max(hitSeverityAdd, healSeverityAdd));
+
+            bool visible = effectiveSeverity > 0.001f;
             if (vignetteImage.enabled != visible)
             {
                 vignetteImage.enabled = visible;
@@ -293,30 +392,32 @@ namespace Combat.UI
                 return;
             }
 
-            float pulse = 0f;
-            if (_currentHpRatio < pulseStartRatio && pulseStartRatio > 0.001f)
-            {
-                float pulseT = Mathf.Clamp01((pulseStartRatio - _currentHpRatio) / pulseStartRatio);
-                float pulseSpeed = Mathf.Lerp(minPulseSpeed, maxPulseSpeed, pulseT);
-                pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * pulseSpeed);
-            }
-
-            float alpha = Mathf.Lerp(minAlphaAtThreshold, maxAlphaAtZeroHp, severity) + pulse * pulseAlphaBoost * severity;
+            float breath = _breathingGlow != null ? _breathingGlow.BrightnessOffset : 0f;
+            float effectivePulse = Mathf.Clamp01(Mathf.Max(hitWave, healWave) + Mathf.Max(0f, breath) * 2f);
+            float baseAlpha = severity > 0.001f
+                ? Mathf.Lerp(minAlphaAtThreshold, maxAlphaAtZeroHp, severity)
+                : 0f;
+            float alpha = baseAlpha + breath * (3f * pulseAlphaBoost) * severity
+                + hitWave * hitWinkAlphaBoost + healWave * healAlphaBoost;
             canvasGroup.alpha = Mathf.Clamp01(alpha);
+
+            float healColorBlend = Mathf.Clamp01(healWave * 2.5f);
+            Color finalDark = Color.Lerp(darkBloodColor, healDarkColor, healColorBlend);
+            Color finalBright = Color.Lerp(brightBloodColor, healBrightColor, healColorBlend);
 
             if (_runtimeMaterial != null)
             {
-                _runtimeMaterial.SetFloat(SeverityProp, severity);
-                _runtimeMaterial.SetFloat(InnerRadiusProp, Mathf.Lerp(innerRadiusAtThreshold, innerRadiusAtZeroHp, severity));
-                _runtimeMaterial.SetFloat(OuterRadiusProp, Mathf.Lerp(outerRadiusAtThreshold, outerRadiusAtZeroHp, severity));
-                _runtimeMaterial.SetFloat(PulseProp, pulse);
+                _runtimeMaterial.SetFloat(SeverityProp, effectiveSeverity);
+                _runtimeMaterial.SetFloat(InnerRadiusProp, Mathf.Lerp(innerRadiusAtThreshold, innerRadiusAtZeroHp, effectiveSeverity));
+                _runtimeMaterial.SetFloat(OuterRadiusProp, Mathf.Lerp(outerRadiusAtThreshold, outerRadiusAtZeroHp, effectiveSeverity));
+                _runtimeMaterial.SetFloat(PulseProp, effectivePulse);
                 _runtimeMaterial.SetFloat(EdgeNoiseProp, edgeNoiseAmount);
-                _runtimeMaterial.SetColor(DarkColorProp, darkBloodColor);
-                _runtimeMaterial.SetColor(BrightColorProp, brightBloodColor);
+                _runtimeMaterial.SetColor(DarkColorProp, finalDark);
+                _runtimeMaterial.SetColor(BrightColorProp, finalBright);
             }
             else
             {
-                vignetteImage.color = Color.Lerp(darkBloodColor, brightBloodColor, severity);
+                vignetteImage.color = Color.Lerp(finalDark, finalBright, effectiveSeverity);
             }
         }
 
@@ -326,14 +427,11 @@ namespace Combat.UI
 
             if (targetCanvas == null)
             {
-                targetCanvas = FindAnyObjectByType<Canvas>();
-            }
-
-            if (targetCanvas == null)
-            {
-                var cGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                var cGo = new GameObject("Health Vignette Overlay", typeof(RectTransform), typeof(Canvas));
                 targetCanvas = cGo.GetComponent<Canvas>();
                 targetCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                // Draw above the world visibility mask and below the HUD.
+                targetCanvas.sortingOrder = -1;
             }
 
             Transform existing = targetCanvas.transform.Find("BloodVignette");
